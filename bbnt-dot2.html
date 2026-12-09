@@ -1388,7 +1388,10 @@ function init() {
       document.getElementById('searchInput').value = code;
       renderCases();
 
-      if (matchedCases.length === 1) {
+      const exactBox = matchedCases.find(c => c.box_name && c.box_name.toLowerCase() === code.toLowerCase());
+      if (exactBox) {
+        showModal(getCaseKey(exactBox));
+      } else if (matchedCases.length === 1) {
         showModal(getCaseKey(matchedCases[0]));
       }
 
@@ -2004,116 +2007,61 @@ function init() {
           ? 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
           : (meta.station === 'TT2 (Q3)' ? 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100');
 
-        const showAllInline = filtered.length === 1;
-        const previewItems = showAllInline ? c.items : c.items.slice(0, 4);
-        const tableRowsHtml = previewItems.map((it, idx) => {
-          const cls = classifyDeviceItem(it.desc, it.model);
-          const snText = [it.sn, it.alt_sn ? `Phụ: ${it.alt_sn}` : ''].filter(Boolean).join(' · ');
-          return `
-            <tr class="border-t border-slate-100 hover:bg-slate-50/60">
-              <td class="px-1.5 py-1 text-center text-[10px] text-slate-400 w-7">${idx + 1}</td>
-              <td class="px-1.5 py-1 text-[11px] font-bold text-slate-900 font-mono">
-                ${it.model || it.part_no}
-                <div class="text-[10px] font-normal text-slate-500 font-sans">${cls.name}</div>
-              </td>
-              <td class="px-1.5 py-1 text-[11px] font-mono text-slate-700 break-all">${snText || '<span class="text-slate-300">—</span>'}</td>
-              <td class="px-1.5 py-1 text-right text-xs font-black text-blue-700 font-mono whitespace-nowrap">${it.qty} ${it.uom}</td>
-            </tr>
-          `;
-        }).join('');
-
         const card = document.createElement('div');
-        card.className = `bg-white p-3 rounded-xl border ${cardBorder} shadow-sm transition flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between`;
+        card.className = `bg-white px-3 py-2.5 rounded-xl border ${cardBorder} shadow-sm transition flex flex-col sm:flex-row gap-2 sm:gap-3 items-start sm:items-center justify-between`;
 
         card.innerHTML = `
-          <div class="flex-1 min-w-0 w-full">
-            <!-- Hàng 1 (Điểm nhấn rõ): Box Name + Ký hiệu vỏ thùng + Trung tâm + Trạng thái -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex-1 min-w-0 w-full cursor-pointer" onclick="showModal('${key}')">
+            <!-- Dòng 1: Box Name + Lô + Nhãn dán + Trạng thái -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="bg-slate-800 text-white font-mono font-bold px-2 py-0.5 rounded text-xs sm:text-sm" title="Box Name">${c.box_name || 'N/A'}</span>
                 ${catBadge}
-                <button onclick="quickSearch('${meta.labelCode}')" title="Nhãn dán phân biệt lô hàng"
-                        class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-mono font-bold px-2 py-0.5 rounded text-xs transition">
+                <span onclick="event.stopPropagation(); quickSearch('${meta.labelCode}')" title="Nhãn dán phân biệt lô hàng"
+                      class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-mono font-bold px-1.5 py-0.5 rounded text-[11px] transition">
                   <i class="fa-solid fa-tag text-amber-700 mr-1 text-[10px]"></i>${meta.labelCode}
-                </button>
-                <button onclick="filterByStationQuick('${meta.station}')" class="${stationBadgeCls} border font-bold px-2 py-0.5 rounded text-[11px] transition">
-                  ${meta.station}
-                </button>
+                </span>
               </div>
               ${statusBadge}
             </div>
 
-            <!-- Hàng 2 (Thông tin phụ): Case # · Hệ thống/Đợt · Site -->
-            <div class="mt-1.5 text-[11px] text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-              <span class="font-bold text-slate-700">Case #${c.case_no}</span>
+            <!-- Dòng 2: Case # · Site · File PL BBNT & Mục giấy in · Số món -->
+            <div class="mt-1 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span class="font-bold text-slate-800">Case #${c.case_no}</span>
               <span>·</span>
-              <span class="font-medium text-slate-600">${meta.sysLabel} (${meta.dotLabel})</span>
+              <span class="font-semibold text-blue-700">${c.items.length} món</span>
               <span>·</span>
-              <button onclick="filterBySiteQuick('${meta.site}')" class="hover:text-blue-700 hover:underline text-left">Site: ${meta.site}</button>
-            </div>
-
-            <!-- Hàng 3: Đối chiếu file PL BBNT trên giấy in -->
-            <div class="pt-1.5 mt-1.5 border-t border-slate-100 text-[11px] text-slate-700 flex flex-wrap items-center gap-1.5">
-              <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${meta.annexCls} flex items-center gap-1">
-                <i class="fa-solid ${meta.annexIcon}"></i>${meta.annexStatus}
-              </span>
-              <span class="font-semibold text-slate-800">${meta.annexText}</span>
-            </div>
-
-            <!-- Hàng 4: Bảng danh sách thiết bị & SN -->
-            <div class="pt-1.5 mt-1.5 border-t border-slate-200 overflow-x-auto">
-              <table class="w-full text-left border-collapse">
-                <thead class="border-b border-slate-200 text-[10px] text-slate-400 uppercase">
-                  <tr>
-                    <th class="px-1.5 py-1 text-center w-7">#</th>
-                    <th class="px-1.5 py-1">Model / Loại</th>
-                    <th class="px-1.5 py-1">Serial Number (SN)</th>
-                    <th class="px-1.5 py-1 text-right">SL</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${tableRowsHtml}
-                </tbody>
-              </table>
-              ${(!showAllInline && c.items.length > 4) ? `
-                <div class="border-t border-slate-100 pt-1 mt-1 flex items-center justify-between text-[10px] text-slate-500">
-                  <span>Còn ${c.items.length - 4} dòng thiết bị nữa</span>
-                  <button onclick="showModal('${key}')" class="text-blue-600 hover:text-blue-800 font-semibold underline">
-                    Xem đủ (${c.items.length} dòng &amp; SN)
-                  </button>
-                </div>
-              ` : ''}
+              <span class="px-1.5 py-0.2 rounded border text-[10px] font-bold ${meta.annexCls}">${meta.annexStatus}</span>
+              <span class="text-slate-700 truncate max-w-full">${meta.annexText}</span>
             </div>
 
             ${st === 'ISSUE' ? `
-              <div class="mt-2 pt-2 border-t border-amber-200 flex items-center gap-2 text-[11px]">
+              <div class="mt-1.5 pt-1.5 border-t border-amber-200 flex items-center gap-2 text-[11px]" onclick="event.stopPropagation()">
                 <span class="font-semibold text-amber-800 shrink-0">Lỗi:</span>
                 <input type="text" value="${curState.note || ''}" onchange="setCaseNote('${key}', this.value)" placeholder="Rách seal, móp thùng, thiếu phụ kiện..."
-                       class="flex-1 bg-white border border-amber-300 rounded px-2 py-1 text-xs focus:outline-none">
+                       class="flex-1 bg-white border border-amber-300 rounded px-2 py-0.5 text-xs focus:outline-none">
               </div>
             ` : (st === 'OK' && curState.note ? `
-              <div class="mt-1.5 text-[11px] text-emerald-700"><b>Ghi chú:</b> ${curState.note}</div>
+              <div class="mt-1 text-[11px] text-emerald-700"><b>Ghi chú:</b> ${curState.note}</div>
             ` : '')}
           </div>
 
-          <!-- Action Buttons: Nút chính 'Đã check' nổi nhất, nút phụ trung tính -->
-          <div class="flex sm:flex-col gap-1.5 self-end sm:self-center w-full sm:w-28 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-            <button ${st === 'OK' ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`} class="flex-1 sm:flex-none px-3 py-2 ${st === 'OK' ? 'bg-emerald-600 text-white cursor-default' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm active:scale-95'} rounded-lg text-xs font-bold transition flex items-center justify-center gap-1">
+          <!-- Action Buttons gọn 1 hàng -->
+          <div class="flex gap-1.5 self-end sm:self-center shrink-0 w-full sm:w-auto pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+            <button onclick="showModal('${key}')" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition flex items-center justify-center gap-1" title="Xem chi tiết món & SN">
+              <i class="fa-solid fa-eye text-[10px]"></i><span>Chi tiết (${c.items.length})</span>
+            </button>
+            <button ${st === 'OK' ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`} class="flex-1 sm:flex-none px-3 py-1.5 ${st === 'OK' ? 'bg-emerald-600 text-white cursor-default' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm active:scale-95'} rounded-lg text-xs font-bold transition flex items-center justify-center gap-1">
               <i class="fa-solid fa-check"></i> ${st === 'OK' ? 'Đã check ✓' : 'Đã check'}
             </button>
-            <div class="flex gap-1.5 flex-1 sm:flex-none">
-              <button onclick="requestStatusChange('${key}', 'ISSUE')" class="flex-1 px-2 py-1.5 ${st === 'ISSUE' ? 'bg-amber-500 text-white' : 'bg-white hover:bg-slate-50 border border-slate-200 text-slate-600'} rounded-lg text-[11px] font-medium transition flex items-center justify-center gap-1">
-                Lỗi
+            <button onclick="requestStatusChange('${key}', 'ISSUE')" class="px-2.5 py-1.5 ${st === 'ISSUE' ? 'bg-amber-500 text-white' : 'bg-white hover:bg-slate-50 border border-slate-200 text-slate-600'} rounded-lg text-[11px] font-medium transition">
+              Lỗi
+            </button>
+            ${st !== 'MISSING' ? `
+              <button onclick="requestStatusChange('${key}', 'MISSING')" class="px-2 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-[11px] transition" title="Đặt lại Chưa kiểm">
+                <i class="fa-solid fa-rotate-left"></i>
               </button>
-              <button onclick="showModal('${key}')" class="flex-1 px-2 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 rounded-lg text-[11px] font-medium transition flex items-center justify-center" title="Mở bảng chi tiết">
-                Bảng (${c.items.length})
-              </button>
-              ${st !== 'MISSING' ? `
-                <button onclick="requestStatusChange('${key}', 'MISSING')" class="px-2 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-[11px] transition" title="Đặt lại Chưa kiểm">
-                  <i class="fa-solid fa-rotate-left"></i>
-                </button>
-              ` : ''}
-            </div>
+            ` : ''}
           </div>
         `;
 
@@ -2132,10 +2080,33 @@ function init() {
       if (!c) return;
 
       const meta = getBoxSummaryMeta(c);
+      const modalSt = (checkState[key] && checkState[key].status) || 'MISSING';
       document.getElementById('modalTitle').innerText = `BOX ${c.box_name || 'N/A'} (CASE #${c.case_no})`;
       document.getElementById('modalSubtitle').innerText = `${meta.station} • ${meta.sysLabel} (${meta.dotLabel})`;
 
       let html = `
+        <!-- Thanh thao tác nhanh trong Popup -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
+          <div class="text-xs font-bold ${modalSt === 'OK' ? 'text-emerald-700' : (modalSt === 'ISSUE' ? 'text-amber-700' : 'text-slate-600')}">
+            ${modalSt === 'OK' ? '<i class="fa-solid fa-circle-check mr-1"></i>Đã kiểm tra xong' : (modalSt === 'ISSUE' ? '<i class="fa-solid fa-triangle-exclamation mr-1"></i>Đang ghi nhận lỗi' : '<i class="fa-regular fa-clock mr-1"></i>Chưa kiểm tra')}
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button ${modalSt === 'OK' ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK'); showModal('${key}')"`}
+                    class="px-3 py-1.5 ${modalSt === 'OK' ? 'bg-emerald-600 text-white cursor-default' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'} rounded-lg text-xs font-bold transition flex items-center gap-1">
+              <i class="fa-solid fa-check"></i><span>${modalSt === 'OK' ? 'Đã check ✓' : 'Xác nhận Đã check'}</span>
+            </button>
+            <button onclick="requestStatusChange('${key}', 'ISSUE'); showModal('${key}')"
+                    class="px-2.5 py-1.5 ${modalSt === 'ISSUE' ? 'bg-amber-500 text-white' : 'bg-white hover:bg-slate-100 border border-slate-300 text-slate-700'} rounded-lg text-xs font-semibold transition">
+              Báo lỗi
+            </button>
+            ${modalSt !== 'MISSING' ? `
+              <button onclick="requestStatusChange('${key}', 'MISSING'); showModal('${key}')"
+                      class="px-2 py-1.5 bg-white hover:bg-rose-50 border border-slate-300 text-slate-500 hover:text-rose-600 rounded-lg text-xs transition" title="Đặt lại Chưa kiểm">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+            ` : ''}
+          </div>
+        </div>
         <!-- 4 ô thông tin cốt lõi khi quét Box Name -->
         <div class="grid grid-cols-2 gap-2 mb-2.5">
           <div class="bg-blue-50 border border-blue-200 rounded-lg p-2">
