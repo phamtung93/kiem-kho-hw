@@ -88,7 +88,18 @@
         </button>
       </div>
 
-      <form id="authLoginForm" onsubmit="return handleAuthLogin(event)" class="space-y-3">
+      <!-- Loading Splash khi đang kiểm tra phiên đăng nhập -->
+      <div id="authLoadingBox" class="py-6 flex flex-col items-center justify-center text-center space-y-3">
+        <div class="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center text-2xl shadow-sm">
+          <i class="fa-solid fa-spinner fa-spin"></i>
+        </div>
+        <div>
+          <p id="authLoadingText" class="text-sm font-bold text-slate-800">Đang kiểm tra đăng nhập...</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Đồng bộ phiên làm việc Cloud</p>
+        </div>
+      </div>
+
+      <form id="authLoginForm" onsubmit="return handleAuthLogin(event)" class="space-y-3 hidden">
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
           <input id="authUser" type="email" required autocomplete="email" placeholder="ten@fpt.com..."
@@ -248,9 +259,9 @@
       <div class="px-2.5 py-1.5 flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-slate-50/50 rounded-b-xl">
         <div class="relative flex-1 min-w-[160px]" id="siteDropdownWrap">
           <input type="hidden" id="siteFilter" value="ALL">
-          <button type="button" onclick="toggleCustomDropdown('siteFilterMenu', event)" class="w-full px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center justify-between gap-1.5 transition">
+          <button id="siteFilterBtn" type="button" onclick="toggleCustomDropdown('siteFilterMenu', event)" class="w-full px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center justify-between gap-1.5 transition">
             <span id="siteFilterLabel" class="truncate">Tất cả Trạm / Site (587)</span>
-            <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 shrink-0"></i>
+            <i id="siteFilterChevron" class="fa-solid fa-chevron-down text-[9px] text-slate-400 shrink-0"></i>
           </button>
           <div id="siteFilterMenu" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-72 overflow-y-auto z-40 py-1 text-[11px]">
             <!-- Dynamic options -->
@@ -259,9 +270,9 @@
 
         <div class="relative shrink-0" id="statusDropdownWrap">
           <input type="hidden" id="statusFilter" value="ALL">
-          <button type="button" onclick="toggleCustomDropdown('statusFilterMenu', event)" class="px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center gap-2 transition">
+          <button id="statusFilterBtn" type="button" onclick="toggleCustomDropdown('statusFilterMenu', event)" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center gap-2 transition">
             <span id="statusFilterLabel">Mọi trạng thái</span>
-            <i class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
+            <i id="statusFilterChevron" class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
           </button>
           <div id="statusFilterMenu" class="hidden absolute right-0 sm:left-0 mt-1 w-36 bg-white border border-slate-200 rounded-lg shadow-xl z-40 py-1 text-[11px]">
             <button type="button" onclick="selectStatusOption('ALL', 'Mọi trạng thái')" data-val="ALL" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-blue-700 bg-blue-50 font-semibold"><span>Mọi trạng thái</span><i class="fa-solid fa-check text-[9px]"></i></button>
@@ -271,8 +282,8 @@
           </div>
         </div>
 
-        <span id="filteredCountBadge" class="text-[11px] font-mono text-slate-500 hidden sm:inline px-1.5"></span>
-        <button onclick="resetAllFilters()" title="Xóa toàn bộ bộ lọc" class="px-2 py-1 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-medium transition shrink-0">
+        <span id="filteredCountBadge" class="text-[11px] font-mono font-bold text-blue-700 px-1.5"></span>
+        <button id="btnResetFilters" onclick="resetAllFilters()" title="Xóa toàn bộ bộ lọc" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-medium transition shrink-0">
           <i class="fa-solid fa-filter-circle-xmark mr-1"></i>Xóa lọc
         </button>
       </div>
@@ -923,12 +934,26 @@
         if (errEl) { errEl.innerText = 'Vui lòng nhập firebaseConfig trước.'; errEl.classList.remove('hidden'); }
         return;
       }
-      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang kết nối Google...</span>'; }
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang chuyển sang Google...</span>'; }
       try {
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
-        const cred = await fbAuth.signInWithPopup(provider);
-        await onFirebaseSignedIn(cred.user);
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+        if (isMobile) {
+          // Mobile/iOS: Redirect cùng 1 tab (tránh kẹt tab popup phải tự tắt)
+          await fbAuth.signInWithRedirect(provider);
+          return;
+        }
+        try {
+          const cred = await fbAuth.signInWithPopup(provider);
+          await onFirebaseSignedIn(cred.user);
+        } catch (popErr) {
+          if (popErr && (popErr.code === 'auth/popup-blocked' || popErr.code === 'auth/operation-not-supported-in-this-environment')) {
+            await fbAuth.signInWithRedirect(provider);
+            return;
+          }
+          throw popErr;
+        }
       } catch (err) {
         if (errEl) {
           errEl.innerText = err.message || 'Đăng nhập Google thất bại!';
@@ -1032,19 +1057,46 @@
       location.reload();
     }
 
+    function showAuthLoading(show, text = 'Đang kiểm tra đăng nhập...') {
+      const loadingBox = document.getElementById('authLoadingBox');
+      const formBox = document.getElementById('authLoginForm');
+      const loadingTxt = document.getElementById('authLoadingText');
+      if (loadingTxt && text) loadingTxt.innerText = text;
+      if (loadingBox) loadingBox.classList.toggle('hidden', !show);
+      if (formBox) formBox.classList.toggle('hidden', show);
+    }
+
     function bootAuthGate() {
-      if (!initFirebaseIfReady()) return;
+      if (!initFirebaseIfReady()) {
+        showAuthLoading(false);
+        return;
+      }
+      showAuthLoading(true, 'Đang kiểm tra đăng nhập...');
+
+      fbAuth.getRedirectResult().catch((e) => {
+        showAuthLoading(false);
+        const errEl = document.getElementById('authError');
+        if (errEl && e && e.message) {
+          errEl.innerText = e.message;
+          errEl.classList.remove('hidden');
+        }
+      });
+
       fbAuth.onAuthStateChanged(async (user) => {
         if (user) {
+          showAuthLoading(true, 'Đang tải dữ liệu kiểm kho Cloud...');
           try {
             await onFirebaseSignedIn(user);
           } catch (e) {
+            showAuthLoading(false);
             const errEl = document.getElementById('authError');
             if (errEl) {
               errEl.innerText = e.message || 'Lỗi khởi tạo dữ liệu Cloud';
               errEl.classList.remove('hidden');
             }
           }
+        } else {
+          showAuthLoading(false);
         }
       });
     }
@@ -1668,14 +1720,27 @@ function init() {
     function syncSiteFilterUI(val) {
       const inp = document.getElementById('siteFilter');
       const lbl = document.getElementById('siteFilterLabel');
+      const btn = document.getElementById('siteFilterBtn');
+      const chev = document.getElementById('siteFilterChevron');
       if (inp) inp.value = val;
       if (lbl) lbl.innerText = siteFilterLabels[val] || val.replace(/^(STATION|SITE|STATION_WITH_SHARED):/, '');
-      document.querySelectorAll('.site-opt').forEach(btn => {
-        const isSel = btn.getAttribute('data-val') === val;
-        btn.classList.toggle('bg-blue-50', isSel);
-        btn.classList.toggle('text-blue-700', isSel);
-        btn.classList.toggle('font-semibold', isSel);
-        const chk = btn.querySelector('.opt-chk');
+      const isActive = val && val !== 'ALL';
+      if (btn) {
+        btn.className = isActive
+          ? 'w-full px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 border border-blue-600 rounded-md text-[11px] font-bold text-white shadow-sm ring-2 ring-blue-200 flex items-center justify-between gap-1.5 transition'
+          : 'w-full px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center justify-between gap-1.5 transition';
+      }
+      if (chev) {
+        chev.className = isActive
+          ? 'fa-solid fa-chevron-down text-[9px] text-blue-100 shrink-0'
+          : 'fa-solid fa-chevron-down text-[9px] text-slate-400 shrink-0';
+      }
+      document.querySelectorAll('.site-opt').forEach(b => {
+        const isSel = b.getAttribute('data-val') === val;
+        b.classList.toggle('bg-blue-50', isSel);
+        b.classList.toggle('text-blue-700', isSel);
+        b.classList.toggle('font-semibold', isSel);
+        const chk = b.querySelector('.opt-chk');
         if (chk) chk.classList.toggle('hidden', !isSel);
       });
     }
@@ -1691,8 +1756,21 @@ function init() {
     function selectStatusOption(val, label) {
       const inp = document.getElementById('statusFilter');
       const lbl = document.getElementById('statusFilterLabel');
+      const sBtn = document.getElementById('statusFilterBtn');
+      const sChev = document.getElementById('statusFilterChevron');
       if (inp) inp.value = val;
       if (lbl) lbl.innerText = label;
+      const isActive = val && val !== 'ALL';
+      if (sBtn) {
+        sBtn.className = isActive
+          ? 'px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 border border-indigo-600 rounded-md text-[11px] font-bold text-white shadow-sm ring-2 ring-indigo-200 flex items-center gap-2 transition'
+          : 'px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center gap-2 transition';
+      }
+      if (sChev) {
+        sChev.className = isActive
+          ? 'fa-solid fa-chevron-down text-[9px] text-indigo-100'
+          : 'fa-solid fa-chevron-down text-[9px] text-slate-400';
+      }
       document.querySelectorAll('.status-opt').forEach(btn => {
         const isSel = btn.getAttribute('data-val') === val;
         btn.className = `status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between ${isSel ? 'text-blue-700 bg-blue-50 font-semibold' : 'text-slate-700'}`;
@@ -1708,22 +1786,31 @@ function init() {
     function populateSiteFilter() {
       const menu = document.getElementById('siteFilterMenu');
       if (!menu) return;
+      const sourceCases = activeCategory === 'ALL'
+        ? RAW_CASES
+        : RAW_CASES.filter(c => c.category === activeCategory);
       const siteCounts = {};
-      RAW_CASES.forEach(c => {
-        const s = c.station || 'HCM';
+      sourceCases.forEach(c => {
+        const s = (c.station && String(c.station).trim()) ? String(c.station).trim() : 'HCM';
         siteCounts[s] = (siteCounts[s] || 0) + 1;
       });
-      siteFilterLabels = { 'ALL': 'Tất cả Trạm / Site (587)' };
+      const totalLabel = activeCategory === 'ALL'
+        ? `Tất cả Trạm / Site (${sourceCases.length})`
+        : `Tất cả Trạm · ${activeCategory} (${sourceCases.length})`;
+      siteFilterLabels = { 'ALL': totalLabel };
       const mkBtn = (val, text) => {
         siteFilterLabels[val] = text;
         const safeVal = val.replace(/'/g, "\\'");
-        return `<button type="button" data-val="${val}" onclick="selectSiteOption('${safeVal}')" class="site-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between gap-2 text-slate-700"><span class="truncate">${text}</span><i class="opt-chk fa-solid fa-check text-[9px] hidden shrink-0"></i></button>`;
+        return `<button type="button" data-val="${escapeHtml(val)}" onclick="selectSiteOption('${safeVal}')" class="site-opt w-full text-left px-2.5 py-2 hover:bg-slate-50 flex items-center justify-between gap-2 text-slate-700"><span class="truncate">${escapeHtml(text)}</span><i class="opt-chk fa-solid fa-check text-[9px] hidden shrink-0"></i></button>`;
       };
-      let html = mkBtn('ALL', 'Tất cả Trạm / Site (587)');
-      Object.keys(siteCounts).sort().forEach(siteName => {
+      let html = mkBtn('ALL', totalLabel);
+      Object.keys(siteCounts).sort((a, b) => a.localeCompare(b, 'vi')).forEach(siteName => {
         html += mkBtn(`SITE:${siteName}`, `${siteName} (${siteCounts[siteName]})`);
       });
       menu.innerHTML = html;
+      if (activeSiteFilter !== 'ALL' && !siteFilterLabels[activeSiteFilter]) {
+        activeSiteFilter = 'ALL';
+      }
       syncSiteFilterUI(activeSiteFilter);
     }
 
@@ -1736,18 +1823,19 @@ function init() {
     // Lọc theo Lô: bấm 1 lần chọn xem lô đó, bấm LẦN 2 TỰ BỎ CHỌN để xem toàn bộ
     function setFilterCategory(cat) {
       if (activeCategory === cat) {
-        // Bấm lại chính lô đang chọn -> TỰ ĐỘNG BỎ CHỌN XEM TOÀN BỘ
         activeCategory = 'ALL';
       } else {
         activeCategory = cat;
       }
       updateCategoryButtonsUI();
+      populateSiteFilter();
       renderCases();
     }
 
     function toggleAllCategory() {
       activeCategory = 'ALL';
       updateCategoryButtonsUI();
+      populateSiteFilter();
       renderCases();
     }
 
@@ -2469,9 +2557,20 @@ function init() {
         return;
       }
 
-      const cntBadge = document.getElementById('filteredCountBadge');
-      if (cntBadge) cntBadge.innerText = `${filtered.length}/${RAW_CASES.length} kiện`;
       const isFiltered = !!(searchVal || activeCategory !== 'ALL' || activeSiteFilter !== 'ALL' || statusVal !== 'ALL');
+      const cntBadge = document.getElementById('filteredCountBadge');
+      if (cntBadge) {
+        cntBadge.innerText = `${filtered.length}/${RAW_CASES.length} kiện`;
+        cntBadge.className = isFiltered
+          ? 'text-[11px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5'
+          : 'text-[11px] font-mono text-slate-500 hidden sm:inline px-1.5';
+      }
+      const resetBtn = document.getElementById('btnResetFilters');
+      if (resetBtn) {
+        resetBtn.className = isFiltered
+          ? 'px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-md text-[11px] font-bold transition shrink-0 shadow-sm'
+          : 'px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-medium transition shrink-0';
+      }
       const toRender = isFiltered ? filtered : filtered.slice(0, window._dot2Limit || 100);
       toRender.forEach(c => {
         const key = getCaseKey(c);
