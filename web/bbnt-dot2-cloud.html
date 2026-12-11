@@ -433,7 +433,34 @@
         </button>
       </div>
 
-      <div class="p-5 space-y-3.5">
+      <div class="p-5 space-y-3">
+        <!-- Option 0: Form PL Gốc Chỉ Power -->
+        <button onclick="exportPowerOriginalExcel(); closeExportModal();" class="w-full p-3.5 rounded-xl border-2 border-amber-300 bg-amber-50/70 hover:bg-amber-100/70 transition flex items-center gap-3.5 text-left group shadow-sm">
+          <div class="w-11 h-11 rounded-xl bg-amber-600 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition shadow-sm">
+            <i class="fa-solid fa-bolt"></i>
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-1.5">
+              Xuất Form PL Gốc (Chỉ Power + Ảnh)
+              <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded-md font-bold">Mới</span>
+            </h4>
+            <p class="text-xs text-slate-600 mt-0.5">Đúng cột <b>HỒ CHÍ MINH (A..P) &amp; TRA CUU KIEN</b>, loại IP/DWDM, điền kết quả kiểm &amp; nhúng ảnh từ cột Q</p>
+          </div>
+        </button>
+
+        <!-- Option: Đồng bộ Google Sheet Power -->
+        <button onclick="syncAllPowerToGoogleSheet();" class="w-full p-3.5 rounded-xl border border-teal-200 bg-teal-50/60 hover:bg-teal-100/60 transition flex items-center gap-3.5 text-left group shadow-sm">
+          <div class="w-11 h-11 rounded-xl bg-teal-600 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition shadow-sm">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-1.5">
+              Đồng bộ lên Google Sheet (Power)
+            </h4>
+            <p class="text-xs text-slate-600 mt-0.5">Đẩy toàn bộ kết quả &amp; ảnh Lô Power đã kiểm lên Google Sheet (tự động chạy khi check)</p>
+          </div>
+        </button>
+
         <!-- Option 1: Excel -->
         <button onclick="exportToExcel(); closeExportModal();" class="w-full p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/60 hover:border-emerald-300 transition flex items-center gap-3.5 text-left group shadow-sm">
           <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition shadow-sm">
@@ -441,10 +468,9 @@
           </div>
           <div>
             <h4 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-              Xuất File Excel (.xlsx)
-              <span class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-md font-semibold">Khuyên Dùng</span>
+              Xuất File Excel Tổng (Tất cả 3 Lô)
             </h4>
-            <p class="text-xs text-slate-600 mt-0.5">Tải ngay file Excel 564 kiện đầy đủ trạng thái OK/Thiếu, ghi chú, mã Box và Model thiết bị</p>
+            <p class="text-xs text-slate-600 mt-0.5">Tải file Excel đầy đủ IP + Power + WDM kèm ảnh chụp thực tế</p>
           </div>
         </button>
 
@@ -645,6 +671,17 @@
         <button onclick="closeUserMgmtModal()" class="text-slate-400 hover:text-white p-1 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+        <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 space-y-2">
+          <div class="font-bold text-teal-900 flex items-center justify-between gap-2">
+            <span><i class="fa-solid fa-table mr-1"></i>Link Apps Script Đồng Bộ Google Sheet (Power)</span>
+            <a href="https://docs.google.com/spreadsheets/d/1FliaJiN3gRUUtjDnd9vtN5SYKImh6YQKrX5WYUHhZZI/edit" target="_blank" class="text-[11px] text-teal-700 underline">Mở Sheet</a>
+          </div>
+          <div class="flex gap-2">
+            <input id="gsWebhookInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+                   class="flex-1 px-2.5 py-1.5 bg-white border border-teal-300 rounded-lg text-xs font-mono focus:outline-none">
+            <button type="button" onclick="saveGoogleSheetWebhook()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg text-xs shrink-0">Lưu</button>
+          </div>
+        </div>
         <form onsubmit="return handleAddUserRole(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
           <div class="font-bold text-slate-800">Thêm / Cập nhật tài khoản</div>
           <div class="flex flex-col sm:flex-row gap-2">
@@ -882,7 +919,9 @@
       if (!cfgDoc.exists || !cfgDoc.data().decryptSecret) {
         throw new Error('Thiếu document dot2_config/app { decryptSecret } trên Firestore.');
       }
-      RAW_CASES = await decryptPayloadWithSecret(cfgDoc.data().decryptSecret);
+      const cfgData = cfgDoc.data() || {};
+      window.googleSheetWebhookUrl = (cfgData.googleSheetWebhookUrl || '').trim();
+      RAW_CASES = await decryptPayloadWithSecret(cfgData.decryptSecret);
 
       const overlay = document.getElementById('authGateOverlay');
       if (overlay) overlay.classList.add('hidden');
@@ -966,8 +1005,81 @@
 
     function openUserMgmtModal() {
       if (currentUserRole !== 'admin') return;
+      const gsInp = document.getElementById('gsWebhookInput');
+      if (gsInp) gsInp.value = window.googleSheetWebhookUrl || '';
       document.getElementById('userMgmtModal').classList.remove('hidden');
       loadUsersList();
+    }
+
+    async function saveGoogleSheetWebhook() {
+      if (currentUserRole !== 'admin' || !fbDb) return;
+      const url = (document.getElementById('gsWebhookInput').value || '').trim();
+      try {
+        await fbDb.collection('dot2_config').doc('app').set({ googleSheetWebhookUrl: url }, { merge: true });
+        window.googleSheetWebhookUrl = url;
+        showToast('Đã lưu link Google Sheet Sync', url ? 'Tự động đồng bộ Lô Power khi check' : 'Đã tắt đồng bộ', true);
+      } catch (e) {
+        showToast('Lỗi lưu Webhook', e.message, false);
+      }
+    }
+
+    async function syncBoxToGoogleSheet(key) {
+      const webhookUrl = (window.googleSheetWebhookUrl || '').trim();
+      if (!webhookUrl) return;
+      const c = RAW_CASES.find(x => getCaseKey(x) === key);
+      if (!c || c.category !== 'POWER') return; // Chỉ đồng bộ phần POWER
+      const st = checkState[key] || { status: 'MISSING', note: '' };
+      let photos = [];
+      if (fbDb && st.photoCount > 0) {
+        try {
+          const snap = await fbDb.collection('dot2_checks').doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
+          snap.forEach(doc => { if (doc.data() && doc.data().dataUrl) photos.push(doc.data().dataUrl); });
+        } catch (e) {}
+      }
+      const payload = {
+        secret: 'ftel_dot2_power_sync_2026',
+        boxName: c.box_name || '',
+        caseNo: c.case_no || '',
+        status: st.status || 'MISSING',
+        note: st.note || '',
+        checkedBy: st.checkedBy || currentUserEmail || '',
+        checkedAtText: st.checkedAtText || new Date().toLocaleString('vi-VN'),
+        partChecks: st.partChecks || {},
+        extraItems: st.extraItems || [],
+        items: (c.items || []).map(it => ({ model: it.model || '', part_no: it.part_no || '', qty: it.qty || '' })),
+        photos
+      };
+      try {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {
+        console.warn('Google Sheet sync error:', e);
+      }
+    }
+
+    async function syncAllPowerToGoogleSheet() {
+      const webhookUrl = (window.googleSheetWebhookUrl || '').trim();
+      if (!webhookUrl) {
+        showToast('Chưa gắn link Apps Script', 'Admin vào Quản lý User để dán link Apps Script Web App trước', false);
+        return;
+      }
+      const powerChecked = RAW_CASES.filter(c => c.category === 'POWER' && checkState[getCaseKey(c)] && checkState[getCaseKey(c)].status !== 'MISSING');
+      if (powerChecked.length === 0) {
+        showToast('Chưa có kiện Power nào được check', 'Hãy kiểm kê ít nhất 1 kiện Power trước', false);
+        return;
+      }
+      closeExportModal();
+      showToast('Đang đồng bộ lên Google Sheet...', `Đang đẩy ${powerChecked.length} kiện Power + ảnh`, true);
+      let done = 0;
+      for (const c of powerChecked) {
+        await syncBoxToGoogleSheet(getCaseKey(c));
+        done++;
+      }
+      showToast('Hoàn tất đồng bộ Google Sheet', `Đã gửi ${done}/${powerChecked.length} kiện Power`, true);
     }
 
     function closeUserMgmtModal() {
@@ -1479,6 +1591,8 @@ function init() {
           }
         });
         showToast(targetStatus === 'MISSING' ? 'Đã mở khóa Box' : 'Đã đồng bộ & khóa Mutex', `${key} · ${currentUserEmail}`, true);
+        // Đồng bộ real-time lên Google Sheet nếu là lô POWER
+        setTimeout(() => { syncBoxToGoogleSheet(key); }, 300);
         const itemModal = document.getElementById('itemModal');
         if (itemModal && !itemModal.classList.contains('hidden')) {
           if (targetStatus === 'MISSING') {
@@ -3394,6 +3508,174 @@ function init() {
 
     function closeExportModal() {
       document.getElementById('exportModal').classList.add('hidden');
+    }
+
+    async function exportPowerOriginalExcel() {
+      try {
+        if (typeof ExcelJS === 'undefined') {
+          alert('Thư viện ExcelJS đang tải, vui lòng thử lại sau vài giây!');
+          return;
+        }
+        showToast('Đang xuất Form PL Gốc (Power)...', 'Loại DWDM & IP, giữ cấu trúc A..P và nhúng ảnh', true);
+
+        const now = new Date();
+        const dateStr = now.toLocaleDateString('vi-VN').replace(/\//g, '-');
+        const powerCases = RAW_CASES.filter(x => x.category === 'POWER').slice().sort((a, b) => {
+          const fa = (a.bbnt_file || '') + '|' + (a.bbnt_sheet || '') + '|' + (a.bbnt_muc || '');
+          const fb = (b.bbnt_file || '') + '|' + (b.bbnt_sheet || '') + '|' + (b.bbnt_muc || '');
+          return fa.localeCompare(fb, 'vi', { numeric: true }) || (Number(a.case_no) - Number(b.case_no));
+        });
+
+        const photosByBox = {};
+        if (fbDb) {
+          const keysWithPhotos = powerCases.map(c => getCaseKey(c)).filter(k => checkState[k] && checkState[k].photoCount > 0);
+          await Promise.all(keysWithPhotos.map(async (k) => {
+            try {
+              const snap = await fbDb.collection('dot2_checks').doc(k).collection('photos').orderBy('uploadedAt', 'asc').get();
+              const arr = [];
+              snap.forEach(doc => { if (doc.data() && doc.data().dataUrl) arr.push(doc.data().dataUrl); });
+              if (arr.length > 0) photosByBox[k] = arr;
+            } catch (e) {}
+          }));
+        }
+
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'FTEL Dong Kiem Cloud (Power PL)';
+        wb.created = now;
+
+        // Sheet 1: HỒ CHÍ MINH (A..P theo file gốc + Q..X kết quả kiểm + Y+ Ảnh)
+        const ws = wb.addWorksheet('HỒ CHÍ MINH');
+        ws.addRow(['PHỤ LỤC 1 BIÊN BẢN NGHIỆM THU THIẾT BỊ, VẬT TƯ, HÀNG HÓA THIẾT BỊ NGUỒN (CHỈ LÔ POWER)']);
+        ws.getRow(1).font = { bold: true, size: 12 };
+        const maxPhotos = Math.max(1, ...powerCases.map(c => (photosByBox[getCaseKey(c)] || []).length));
+        const headers = [
+          'STT', 'Kí, mã hiệu', 'Mô tả', 'Đơn vị tính', 'QTY', 'Hãng / Xuất xứ',
+          'Số Serial Number', 'Điểm lắp (Site)', 'Contract No', 'P/L No', 'Pallet / Case No',
+          'Box Name', 'Container No', 'Vận đơn', 'Ghi chú', 'Nhân sự',
+          'Trạng thái Box', 'Check Vật Tư', 'SL Thực Tế', 'SN Thực Tế',
+          'Vật Tư Ngoài PL', 'Ghi Chú Kiểm Kê', 'Người Check', 'Thời Gian'
+        ];
+        for (let p = 0; p < maxPhotos; p++) headers.push(`Ảnh ${p + 1}`);
+        const hdrRow = ws.addRow(headers);
+        hdrRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+        hdrRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+        hdrRow.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        hdrRow.height = 26;
+        ws.views = [{ state: 'frozen', ySplit: 2 }];
+
+        const widths = [10, 20, 34, 10, 8, 15, 24, 24, 16, 22, 14, 16, 15, 14, 20, 16, 15, 16, 10, 22, 28, 26, 20, 16];
+        for (let p = 0; p < maxPhotos; p++) widths.push(18);
+        ws.columns = widths.map(w => ({ width: w }));
+
+        powerCases.forEach(c => {
+          const key = getCaseKey(c);
+          const meta = getBoxSummaryMeta(c);
+          const stObj = checkState[key] || { status: 'MISSING', note: '' };
+          const statusText = stObj.status === 'OK' ? 'ĐÃ CHECK' : (stObj.status === 'ISSUE' ? 'GHI NHẬN LỖI' : 'CHƯA KIỂM');
+          const partChecks = stObj.partChecks || {};
+          const extraItems = Array.isArray(stObj.extraItems) ? stObj.extraItems : [];
+          const extraSummary = extraItems.map(ex => `${ex.model || 'Vật tư'} (SN: ${ex.sn || '—'}, SL: ${ex.qty || 1}${ex.note ? ', ' + ex.note : ''})`).join('\n');
+          const boxPhotos = photosByBox[key] || [];
+          const items = (c.items && c.items.length > 0) ? c.items : [{ model: '', part_no: '', desc: '', qty: '', uom: '', sn: '' }];
+
+          items.forEach((it, idx) => {
+            const plQty = Number(it.qty || 1);
+            const pc = getNormalizedPartState(partChecks[idx], plQty);
+            const presentTxt = pc.status === 'ISSUE'
+              ? `THIẾU / SAI (${pc.actualQty}/${plQty})`
+              : (pc.status === 'OK' ? 'ĐỦ' : (stObj.status === 'OK' ? 'CÓ' : 'CHƯA KIỂM'));
+            const partNoteMerged = [pc.note ? `[Part #${idx + 1}] ${pc.note}` : '', idx === 0 ? (stObj.note || '') : ''].filter(Boolean).join('\n');
+
+            const row = ws.addRow([
+              meta.bbntMuc || '',
+              it.model || it.part_no || '',
+              it.desc || '',
+              it.uom || 'pcs',
+              plQty,
+              'Huawei / Trung Quốc',
+              it.sn || '',
+              meta.site || meta.station || '',
+              c.contract_no || '',
+              c.pl_no || '',
+              c.case_no || '',
+              c.box_name || '',
+              c.container_no || '',
+              c.bl_no || '',
+              idx === 0 ? (stObj.note || '') : '',
+              idx === 0 ? (stObj.checkedBy || '') : '',
+              statusText,
+              presentTxt,
+              pc.actualQty,
+              pc.actualSn || '',
+              idx === 0 ? extraSummary : '',
+              partNoteMerged,
+              idx === 0 ? (stObj.checkedBy || '') : '',
+              idx === 0 ? (stObj.checkedAtText || '') : ''
+            ]);
+            row.alignment = { vertical: 'top', wrapText: true };
+            if (idx === 0 && boxPhotos.length > 0) {
+              row.height = 75;
+              boxPhotos.forEach((dataUrl, pIdx) => {
+                try {
+                  const b64 = dataUrl.split(',')[1];
+                  if (!b64) return;
+                  const imgId = wb.addImage({ base64: b64, extension: 'jpeg' });
+                  ws.addImage(imgId, { tl: { col: 24 + pIdx, row: row.number - 1 }, ext: { width: 110, height: 85 } });
+                } catch (e) {}
+              });
+            }
+          });
+
+          extraItems.forEach(ex => {
+            const exRow = ws.addRow([
+              '[NGOÀI PL]', ex.model || 'Vật tư ngoài PL', ex.desc || 'Phát sinh ngoài PL', 'pcs', ex.qty || 1,
+              '', ex.sn || '', meta.site || meta.station || '', c.contract_no || '', c.pl_no || '',
+              c.case_no || '', c.box_name || '', '', '', ex.note || '', stObj.checkedBy || '',
+              statusText, 'NGOÀI PL (DƯ)', ex.qty || 1, ex.sn || '', ex.note || '', stObj.note || '',
+              stObj.checkedBy || '', stObj.checkedAtText || ''
+            ]);
+            exRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3E8FF' } };
+          });
+        });
+
+        // Sheet 2: TRA CUU KIEN (A..H theo file gốc + I..M kết quả kiểm)
+        const wsTck = wb.addWorksheet('TRA CUU KIEN');
+        wsTck.addRow(['BẢNG TRA CỨU KIỆN HÀNG POWER – ĐỢT 02DEC']);
+        wsTck.addRow([]);
+        const tckHdr = wsTck.addRow(['Container No', 'Vận đơn', 'Contract No', 'P/L No', 'Pallet / Case No', 'Box Name', 'Điểm lắp (Site)', 'Số dòng BoQ', 'Trạng thái Box', 'Vật Tư Ngoài PL', 'Ghi Chú Kiểm Kê', 'Người Check', 'Thời Gian']);
+        tckHdr.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+        tckHdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+        wsTck.columns = [16, 14, 16, 22, 14, 16, 26, 12, 16, 28, 26, 20, 16].map(w => ({ width: w }));
+        powerCases.forEach(c => {
+          const key = getCaseKey(c);
+          const meta = getBoxSummaryMeta(c);
+          const stObj = checkState[key] || { status: 'MISSING', note: '' };
+          const statusText = stObj.status === 'OK' ? 'ĐÃ CHECK' : (stObj.status === 'ISSUE' ? 'GHI NHẬN LỖI' : 'CHƯA KIỂM');
+          const extraItems = Array.isArray(stObj.extraItems) ? stObj.extraItems : [];
+          const extraSummary = extraItems.map(ex => `${ex.model || 'Vật tư'} (${ex.qty || 1})`).join('; ');
+          wsTck.addRow([
+            c.container_no || '', c.bl_no || '', c.contract_no || '', c.pl_no || '',
+            c.case_no || '', c.box_name || '', meta.site || meta.station || '', (c.items || []).length,
+            statusText, extraSummary, stObj.note || '', stObj.checkedBy || '', stObj.checkedAtText || ''
+          ]);
+        });
+
+        const buf = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const fileName = `PL_BBNT_POWER_FTEL_${dateStr}.xlsx`;
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('Xuất Form PL Power Thành Công', `Đã tải: ${fileName}`, true);
+      } catch (err) {
+        console.error('Export Power Excel error:', err);
+        alert('Lỗi xuất Form PL Power: ' + err.message);
+      }
     }
 
     async function exportToExcel() {
