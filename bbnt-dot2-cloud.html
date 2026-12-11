@@ -1038,9 +1038,26 @@
       if (!webhookUrl) return;
       const c = RAW_CASES.find(x => getCaseKey(x) === key);
       if (!c || c.category !== 'POWER') return; // Chỉ đồng bộ phần POWER
-      const st = checkState[key] || { status: 'MISSING', note: '' };
+      let st = checkState[key] || { status: 'MISSING', note: '' };
+      if (fbDb) {
+        try {
+          const doc = await fbDb.collection('dot2_checks').doc(key).get();
+          if (doc.exists) {
+            const d = doc.data() || {};
+            st = {
+              status: d.status || 'MISSING',
+              note: d.note || '',
+              checkedBy: d.checkedBy || '',
+              checkedAtText: d.checkedAt && d.checkedAt.toDate ? d.checkedAt.toDate().toLocaleString('vi-VN') : (st.checkedAtText || ''),
+              partChecks: d.partChecks || {},
+              extraItems: Array.isArray(d.extraItems) ? d.extraItems : [],
+              photoCount: Number(d.photoCount || 0)
+            };
+          }
+        } catch (e) {}
+      }
       let photos = [];
-      if (fbDb && st.photoCount > 0) {
+      if (fbDb) {
         try {
           const snap = await fbDb.collection('dot2_checks').doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
           snap.forEach(doc => { if (doc.data() && doc.data().dataUrl) photos.push(doc.data().dataUrl); });
@@ -3123,6 +3140,7 @@ function init() {
         }, { merge: true });
         showToast('Đã lưu ảnh lên Cloud', `${files.length} ảnh đã được đồng bộ`, true);
         await loadBoxPhotos(key);
+        if (checkState[key] && checkState[key].status !== 'MISSING') syncBoxToGoogleSheet(key);
       } catch (e) {
         showToast('Lỗi lưu ảnh', e.message, false);
       }
