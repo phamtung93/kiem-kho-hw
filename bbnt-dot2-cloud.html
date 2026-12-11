@@ -559,9 +559,8 @@
       </div>
       <div class="p-3 sm:p-4 overflow-y-auto space-y-3 flex-1 text-xs sm:text-sm" id="modalContent">
       </div>
-      <div class="p-3 bg-slate-100 border-t flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <div class="flex flex-wrap items-center gap-2 flex-1" id="modalActionButtons"></div>
-        <button onclick="closeModal()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold ml-auto">Đóng</button>
+      <div class="p-3 bg-slate-100 border-t shrink-0">
+        <div class="grid grid-cols-2 gap-2 w-full" id="modalActionButtons"></div>
       </div>
     </div>
   </div>
@@ -1430,7 +1429,11 @@ function init() {
         showToast(targetStatus === 'MISSING' ? 'Đã mở khóa Box' : 'Đã đồng bộ & khóa Mutex', `${key} · ${currentUserEmail}`, true);
         const itemModal = document.getElementById('itemModal');
         if (itemModal && !itemModal.classList.contains('hidden')) {
-          showModal(key);
+          if (targetStatus === 'MISSING') {
+            showModal(key);
+          } else {
+            closeModal();
+          }
         }
       } catch (err) {
         const msg = String(err.message || err);
@@ -1535,11 +1538,6 @@ function init() {
       const noteVal = targetStatus === 'MISSING' ? '' : (document.getElementById('confirmNoteInput').value || '').trim();
       closeConfirmModal();
       setCaseStatus(key, targetStatus, noteVal);
-      // Nếu modal Chi tiết đang mở cho đúng kiện này thì cập nhật lại nút dưới đáy modal
-      const itemModal = document.getElementById('itemModal');
-      if (itemModal && !itemModal.classList.contains('hidden')) {
-        showModal(key);
-      }
     }
 
     function setCaseStatus(key, status, noteVal) {
@@ -2698,21 +2696,89 @@ function init() {
       }
     }
 
-    function togglePartPresent(key, idx, present) {
+    function getNormalizedPartState(pc, defaultQty) {
+      const p = pc || {};
+      let status = p.status || 'UNCHECKED';
+      if (!p.status) {
+        if (p.present === true) status = 'OK';
+        else if (p.present === false) status = 'ISSUE';
+      }
+      const actualQty = p.actualQty !== undefined ? Number(p.actualQty) : Number(defaultQty || 1);
+      return {
+        status,
+        actualQty,
+        actualSn: p.actualSn || '',
+        note: p.note || ''
+      };
+    }
+
+    function setPartStatus(key, idx, nextStatus, plQty) {
+      if (!isBoxEditableByMe(key)) return;
       const st = checkState[key] || {};
       const partChecks = { ...(st.partChecks || {}) };
-      const cur = partChecks[idx] || {};
-      partChecks[idx] = { ...cur, present };
+      const cur = getNormalizedPartState(partChecks[idx], plQty);
+      const actualQty = nextStatus === 'OK' ? Number(plQty || cur.actualQty || 1) : cur.actualQty;
+      partChecks[idx] = {
+        ...cur,
+        status: nextStatus,
+        present: nextStatus !== 'ISSUE',
+        actualQty
+      };
       checkState[key] = { ...st, partChecks };
       saveBoxDetailsFields(key, { partChecks });
       renderModalPartsAndExtras(key);
     }
 
-    function updatePartActualSn(key, idx, val) {
+    function checkAllPartsOk(key) {
+      if (!isBoxEditableByMe(key)) return;
+      const c = RAW_CASES.find(x => getCaseKey(x) === key);
+      if (!c) return;
       const st = checkState[key] || {};
       const partChecks = { ...(st.partChecks || {}) };
-      const cur = partChecks[idx] || { present: true };
-      partChecks[idx] = { ...cur, actualSn: val.trim() };
+      c.items.forEach((it, idx) => {
+        const cur = getNormalizedPartState(partChecks[idx], it.qty);
+        partChecks[idx] = { ...cur, status: 'OK', present: true, actualQty: Number(it.qty || 1) };
+      });
+      checkState[key] = { ...st, partChecks };
+      saveBoxDetailsFields(key, { partChecks });
+      renderModalPartsAndExtras(key);
+      showToast('Đã check tất cả đủ', `${c.items.length}/${c.items.length} mục`, true);
+    }
+
+    function updatePartQty(key, idx, nextQty, plQty) {
+      if (!isBoxEditableByMe(key)) return;
+      const q = Math.max(0, Number(nextQty || 0));
+      const st = checkState[key] || {};
+      const partChecks = { ...(st.partChecks || {}) };
+      const cur = getNormalizedPartState(partChecks[idx], plQty);
+      const nextStatus = q < Number(plQty || 1) ? 'ISSUE' : (cur.status === 'UNCHECKED' ? 'OK' : cur.status);
+      partChecks[idx] = {
+        ...cur,
+        actualQty: q,
+        status: nextStatus,
+        present: nextStatus !== 'ISSUE'
+      };
+      checkState[key] = { ...st, partChecks };
+      saveBoxDetailsFields(key, { partChecks });
+      renderModalPartsAndExtras(key);
+    }
+
+    function updatePartActualSn(key, idx, val, plQty) {
+      const st = checkState[key] || {};
+      const partChecks = { ...(st.partChecks || {}) };
+      const cur = getNormalizedPartState(partChecks[idx], plQty);
+      const snVal = val.trim();
+      const nextStatus = (snVal && cur.status === 'UNCHECKED') ? 'OK' : cur.status;
+      partChecks[idx] = { ...cur, actualSn: snVal, status: nextStatus, present: nextStatus !== 'ISSUE' };
+      checkState[key] = { ...st, partChecks };
+      saveBoxDetailsFields(key, { partChecks });
+    }
+
+    function updatePartNote(key, idx, val, plQty) {
+      const st = checkState[key] || {};
+      const partChecks = { ...(st.partChecks || {}) };
+      const cur = getNormalizedPartState(partChecks[idx], plQty);
+      partChecks[idx] = { ...cur, note: val.trim() };
       checkState[key] = { ...st, partChecks };
       saveBoxDetailsFields(key, { partChecks });
     }
@@ -2887,66 +2953,108 @@ function init() {
       const editable = isBoxEditableByMe(key);
 
       const listEl = document.getElementById('modalPartsList');
+      const progressEl = document.getElementById('modalPartsProgress');
       if (listEl) {
+        let checkedCount = 0;
         let cardsHtml = '';
         c.items.forEach((it, idx) => {
           const cls = classifyDeviceItem(it.desc, it.model);
-          const pc = partChecks[idx] || {};
-          const present = pc.present !== false;
-          const actualSn = pc.actualSn || '';
+          const plQty = Number(it.qty || 1);
+          const pc = getNormalizedPartState(partChecks[idx], plQty);
+          const isOk = pc.status === 'OK';
+          const isIssue = pc.status === 'ISSUE';
+          if (isOk || isIssue) checkedCount++;
+
+          const cardCls = isOk
+            ? 'border-emerald-400 bg-emerald-50/40'
+            : (isIssue ? 'border-rose-300 bg-rose-50/70' : 'border-slate-200 bg-white');
+          const statusPill = isOk
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold"><i class="fa-solid fa-check mr-1"></i>Đã kiểm</span>'
+            : (isIssue ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Thiếu / Sai</span>'
+                       : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">Chưa kiểm</span>');
 
           cardsHtml += `
-            <div class="rounded-xl border ${present ? 'border-slate-200 bg-white' : 'border-rose-300 bg-rose-50/70'} p-3 space-y-2.5 shadow-sm">
+            <div class="rounded-xl border ${cardCls} p-3 space-y-2.5 shadow-sm transition">
+              <!-- Hàng 1: STT + Model + Trạng thái kiểm + SL PL -->
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-1.5">
                     <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-bold">#${idx + 1}</span>
                     <span class="font-black text-slate-900 text-sm font-mono break-all">${escapeHtml(it.model || it.part_no)}</span>
                     <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${cls.badgeClass}">${cls.name}</span>
+                    ${statusPill}
                   </div>
                   <p class="text-xs text-slate-700 mt-1 leading-relaxed break-words">${escapeHtml(it.desc)}</p>
                   ${it.part_no ? `<div class="text-[11px] text-slate-500 font-mono mt-0.5 break-all">Part: ${escapeHtml(it.part_no)}</div>` : ''}
                 </div>
-                <span class="shrink-0 bg-blue-50 border border-blue-200 text-blue-800 font-mono font-black px-2.5 py-1 rounded-lg text-xs">${it.qty} ${escapeHtml(it.uom)}</span>
+                <span class="shrink-0 bg-blue-50 border border-blue-200 text-blue-800 font-mono font-black px-2.5 py-1 rounded-lg text-xs">PL: ${plQty} ${escapeHtml(it.uom)}</span>
               </div>
 
+              <!-- Hàng 2: SN theo PL -->
               <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs">
                 <span class="text-slate-500 font-semibold">SN theo PL:</span>
                 <span class="font-mono font-bold text-indigo-950 break-all ml-1">${it.sn ? escapeHtml(it.sn) : '—'}</span>
                 ${it.alt_sn ? `<div class="font-mono text-[11px] text-amber-800 mt-0.5 break-all">SN phụ: ${escapeHtml(it.alt_sn)}</div>` : ''}
               </div>
 
+              <!-- Hàng 3: Checkbox Đã kiểm (Đủ SL & SN) + Nút Thiếu/Sai -->
               <div class="grid grid-cols-2 gap-2">
-                <button type="button" ${editable ? `onclick="togglePartPresent('${key}', ${idx}, true)"` : 'disabled'}
-                        class="min-h-[40px] rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${present ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-600 border-slate-300'}">
-                  <i class="fa-solid fa-check"></i><span>Có vật tư</span>
+                <button type="button" ${editable ? `onclick="setPartStatus('${key}', ${idx}, '${isOk ? 'UNCHECKED' : 'OK'}', ${plQty})"` : 'disabled'}
+                        class="min-h-[40px] rounded-xl text-xs font-bold border transition flex items-center justify-center gap-2 ${isOk ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white hover:bg-emerald-50 text-slate-700 border-slate-300'}">
+                  <i class="${isOk ? 'fa-solid fa-square-check' : 'fa-regular fa-square'} text-sm"></i>
+                  <span>${isOk ? 'Đã kiểm đủ' : 'Check đủ'}</span>
                 </button>
-                <button type="button" ${editable ? `onclick="togglePartPresent('${key}', ${idx}, false)"` : 'disabled'}
-                        class="min-h-[40px] rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${!present ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-white text-slate-600 border-slate-300'}">
-                  <i class="fa-solid fa-xmark"></i><span>Thiếu / Sai</span>
+                <button type="button" ${editable ? `onclick="setPartStatus('${key}', ${idx}, '${isIssue ? 'UNCHECKED' : 'ISSUE'}', ${plQty})"` : 'disabled'}
+                        class="min-h-[40px] rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${isIssue ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-white hover:bg-rose-50 text-slate-600 border-slate-300'}">
+                  <i class="fa-solid fa-triangle-exclamation"></i><span>Thiếu / Sai</span>
                 </button>
               </div>
 
+              <!-- Hàng 4: Kiểm số lượng thực tế (- [SL] + / PL) -->
+              <div class="flex items-center justify-between gap-2 bg-white/80 border border-slate-200 rounded-xl px-2.5 py-1.5">
+                <span class="text-xs font-semibold text-slate-700">SL thực tế:</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" ${editable ? `onclick="updatePartQty('${key}', ${idx}, ${pc.actualQty - 1}, ${plQty})"` : 'disabled'}
+                          class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm flex items-center justify-center disabled:opacity-40">-</button>
+                  <input type="number" min="0" value="${pc.actualQty}" ${editable ? '' : 'disabled'}
+                         onchange="updatePartQty('${key}', ${idx}, this.value, ${plQty})"
+                         class="w-14 h-9 text-center font-mono font-bold text-sm bg-white border border-slate-300 rounded-lg">
+                  <button type="button" ${editable ? `onclick="updatePartQty('${key}', ${idx}, ${pc.actualQty + 1}, ${plQty})"` : 'disabled'}
+                          class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm flex items-center justify-center disabled:opacity-40">+</button>
+                  <span class="text-xs text-slate-500 font-mono ml-1">/ ${plQty}</span>
+                </div>
+              </div>
+
+              <!-- Hàng 5: Nhập / Quét QR / OCR SN thực tế -->
               <div class="flex items-center gap-1.5">
-                <input type="text" id="partSn_${idx}" value="${escapeHtml(actualSn)}" ${editable ? '' : 'disabled'}
-                       onchange="updatePartActualSn('${key}', ${idx}, this.value)"
-                       placeholder="SN thực tế (nếu khác PL)..."
+                <input type="text" id="partSn_${idx}" value="${escapeHtml(pc.actualSn)}" ${editable ? '' : 'disabled'}
+                       onchange="updatePartActualSn('${key}', ${idx}, this.value, ${plQty})"
+                       placeholder="SN thực tế (nếu sai/nhiều SN)..."
                        class="flex-1 min-w-0 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100">
                 ${editable ? `
-                  <button type="button" onclick="openScannerForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v);} })"
+                  <button type="button" onclick="openScannerForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v, ${plQty});} })"
                           class="w-11 h-10 shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm flex items-center justify-center shadow-sm active:scale-95" title="Quét QR/Barcode SN">
                     <i class="fa-solid fa-qrcode"></i>
                   </button>
-                  <button type="button" onclick="triggerOcrForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v);} })"
+                  <button type="button" onclick="triggerOcrForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v, ${plQty});} })"
                           class="w-11 h-10 shrink-0 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm flex items-center justify-center shadow-sm active:scale-95" title="Đọc chữ tem (OCR)">
                     <i class="fa-solid fa-font"></i>
                   </button>
                 ` : ''}
               </div>
+
+              <!-- Hàng 6: Ghi chú riêng cho model -->
+              <input type="text" value="${escapeHtml(pc.note)}" ${editable ? '' : 'disabled'}
+                     onchange="updatePartNote('${key}', ${idx}, this.value, ${plQty})"
+                     placeholder="Ghi chú riêng cho model này (tùy chọn)..."
+                     class="w-full min-h-[36px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-400 disabled:bg-slate-100">
             </div>
           `;
         });
         listEl.innerHTML = cardsHtml;
+        if (progressEl) {
+          progressEl.innerText = `${checkedCount}/${c.items.length} đã kiểm`;
+        }
       }
 
       const extraWrap = document.getElementById('modalExtraItemsWrap');
@@ -3082,10 +3190,18 @@ function init() {
           ` : ''}
         </div>
 
-        <div class="flex items-center justify-between pt-1">
-          <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">
-            Khối A · Vật tư theo PL (${c.items.length} mục)
-          </p>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex items-center gap-2">
+            <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">
+              Khối A · Vật tư theo PL
+            </p>
+            <span id="modalPartsProgress" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">0/${c.items.length}</span>
+          </div>
+          ${editable ? `
+            <button type="button" onclick="checkAllPartsOk('${key}')" class="min-h-[34px] px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm">
+              <i class="fa-solid fa-check-double mr-1"></i>Check tất cả đủ
+            </button>
+          ` : ''}
         </div>
         <div id="modalPartsList" class="space-y-2.5"></div>
 
@@ -3322,8 +3438,12 @@ function init() {
             const items = (c.items && c.items.length > 0) ? c.items : [{ model: '', part_no: '', desc: '', qty: '', uom: '', sn: '' }];
 
             items.forEach((it, idx) => {
-              const pc = partChecks[idx] || {};
-              const presentTxt = stObj.status === 'MISSING' && pc.present === undefined ? 'CHƯA KIỂM' : (pc.present === false ? 'THIẾU' : 'CÓ');
+              const plQty = Number(it.qty || 1);
+              const pc = getNormalizedPartState(partChecks[idx], plQty);
+              const presentTxt = pc.status === 'ISSUE'
+                ? `THIẾU / SAI (SL: ${pc.actualQty}/${plQty})`
+                : (pc.status === 'OK' ? `ĐỦ (SL: ${pc.actualQty})` : (stObj.status === 'OK' ? `CÓ (SL: ${plQty})` : 'CHƯA KIỂM'));
+              const partNoteMerged = [pc.note ? `[Part #${idx + 1}] ${pc.note}` : '', idx === 0 ? (stObj.note || '') : ''].filter(Boolean).join('\n');
               const rowVals = [
                 meta.bbntFile || '',
                 meta.bbntSheet || '',
@@ -3339,16 +3459,16 @@ function init() {
                 presentTxt,
                 pc.actualSn || '',
                 idx === 0 ? extraSummary : '',
-                idx === 0 ? (stObj.note || '') : '',
+                partNoteMerged,
                 idx === 0 ? (stObj.checkedBy || '') : '',
                 idx === 0 ? (stObj.checkedAtText || '') : ''
               ];
               const row = ws.addRow(rowVals);
               row.alignment = { vertical: 'top', wrapText: true };
-              if (presentTxt === 'THIẾU') {
+              if (presentTxt.startsWith('THIẾU')) {
                 row.getCell(12).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
                 row.getCell(12).font = { bold: true, color: { argb: 'FFB91C1C' } };
-              } else if (presentTxt === 'CÓ') {
+              } else if (presentTxt.startsWith('ĐỦ') || presentTxt.startsWith('CÓ')) {
                 row.getCell(12).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
                 row.getCell(12).font = { bold: true, color: { argb: 'FF15803D' } };
               }
