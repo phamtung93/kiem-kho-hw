@@ -2884,7 +2884,7 @@ function init() {
       inp.click();
     }
 
-    function compressImageToJpegDataUrl(file, maxDim = 900, quality = 0.65) {
+    function compressImageToJpegDataUrl(file, maxDim = 1600, quality = 0.82) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
@@ -2902,7 +2902,13 @@ function init() {
             canvas.height = h;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', quality));
+            let q = quality;
+            let dataUrl = canvas.toDataURL('image/jpeg', q);
+            while (dataUrl.length > 780000 && q > 0.52) {
+              q = Math.round((q - 0.1) * 100) / 100;
+              dataUrl = canvas.toDataURL('image/jpeg', q);
+            }
+            resolve(dataUrl);
           };
           img.src = ev.target.result;
         };
@@ -3125,7 +3131,7 @@ function init() {
       try {
         const photosCol = fbDb.collection('dot2_checks').doc(key).collection('photos');
         for (const f of files) {
-          const dataUrl = await compressImageToJpegDataUrl(f, 850, 0.65);
+          const dataUrl = await compressImageToJpegDataUrl(f, 1600, 0.82);
           await photosCol.add({
             dataUrl,
             uploadedBy: currentUserEmail,
