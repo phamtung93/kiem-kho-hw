@@ -56,7 +56,7 @@
       display: none !important;
     }
   </style>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 
   <!-- Firebase v10 Compat SDK (Auth + Firestore) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -110,6 +110,15 @@
                 class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-lg shadow transition flex items-center justify-center gap-2">
           <i class="fa-solid fa-lock-open"></i><span>Đăng Nhập Cloud</span>
         </button>
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-2 text-[11px] text-slate-400 font-medium">hoặc</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+        <button id="googleSignInBtn" type="button" onclick="handleGoogleLogin()"
+                class="w-full py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-sm rounded-lg shadow-sm transition flex items-center justify-center gap-2">
+          <i class="fa-brands fa-google text-rose-500"></i><span>Đăng nhập bằng Google</span>
+        </button>
       </form>
     </div>
   </div>
@@ -136,6 +145,9 @@
           </button>
         </div>
 
+        <button id="btnUserMgmt" onclick="openUserMgmtModal()" class="hidden w-8 h-8 bg-slate-800 hover:bg-indigo-700 border border-slate-700 text-indigo-300 hover:text-white rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Quản lý Phân quyền User">
+          <i class="fa-solid fa-users-gear"></i>
+        </button>
         <button onclick="openExportModal()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Xuất Báo Cáo / Excel">
           <i class="fa-solid fa-file-export"></i>
         </button>
@@ -609,6 +621,66 @@
     </div>
   </div>
 
+  <!-- USER MANAGEMENT MODAL (ADMIN ONLY) -->
+  <div id="userMgmtModal" onclick="if(event.target === this) closeUserMgmtModal()" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[70] flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="p-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-users-gear text-indigo-400"></i>
+          <div>
+            <h3 class="font-bold text-sm">Quản lý Phân Quyền User (Google / Email)</h3>
+            <p class="text-[11px] text-slate-300">Thêm email Google để cấp quyền Admin / Kiểm kê / Chỉ xem</p>
+          </div>
+        </div>
+        <button onclick="closeUserMgmtModal()" class="text-slate-400 hover:text-white p-1 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+        <form onsubmit="return handleAddUserRole(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="font-bold text-slate-800">Thêm / Cập nhật tài khoản</div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="newUserEmail" type="email" required placeholder="vd: nhanvien@gmail.com"
+                   class="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select id="newUserRole" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold">
+              <option value="checker">Kiểm kê (checker)</option>
+              <option value="admin">Admin (admin)</option>
+              <option value="viewer">Chỉ xem (viewer)</option>
+            </select>
+            <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs shrink-0">
+              <i class="fa-solid fa-plus mr-1"></i>Lưu
+            </button>
+          </div>
+        </form>
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-600 text-[10px] uppercase">
+              <tr>
+                <th class="px-3 py-2">Email</th>
+                <th class="px-3 py-2 w-28">Quyền</th>
+                <th class="px-3 py-2 w-14 text-right">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="userMgmtList" class="divide-y divide-slate-200 bg-white">
+              <tr><td colspan="3" class="px-3 py-4 text-center text-slate-400">Đang tải...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHOTO LIGHTBOX PREVIEW MODAL -->
+  <div id="photoPreviewModal" onclick="this.classList.add('hidden')" class="fixed inset-0 bg-black/90 z-[80] flex items-center justify-center p-4 hidden no-print">
+    <img id="photoPreviewImg" src="" alt="Preview" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl object-contain">
+    <button onclick="document.getElementById('photoPreviewModal').classList.add('hidden')" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center text-lg hover:bg-white/30">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- Hidden file inputs for OCR & Box Photos -->
+  <input id="ocrFileInput" type="file" accept="image/*" capture="environment" class="hidden">
+  <input id="boxPhotoInput" type="file" accept="image/*" capture="environment" multiple class="hidden">
+  <input id="boxGalleryInput" type="file" accept="image/*" multiple class="hidden">
+
   <script>
     // Embedded 130 cases database
     let RAW_CASES = [];
@@ -712,6 +784,11 @@
     function updateHeaderUserUI() {
       const badge = document.getElementById('cloudStatusBadge');
       const roleEl = document.getElementById('userRoleBadge');
+      const userMgmtBtn = document.getElementById('btnUserMgmt');
+      if (userMgmtBtn) {
+        if (currentUserRole === 'admin') userMgmtBtn.classList.remove('hidden');
+        else userMgmtBtn.classList.add('hidden');
+      }
       if (badge) {
         badge.classList.remove('hidden');
         badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700';
@@ -722,6 +799,17 @@
         const roleTxt = currentUserRole === 'admin' ? 'ADMIN' : (currentUserRole === 'checker' ? 'KIỂM KÊ' : 'CHỈ XEM');
         roleEl.innerText = `${currentUserEmail} (${roleTxt})`;
       }
+    }
+
+    const EDIT_LOCK_TTL_MS = 5 * 60 * 1000;
+    let currentOpenModalKey = null;
+    let currentModalPhotos = [];
+    let editLockHeartbeatTimer = null;
+
+    function getActiveEditor(stObj) {
+      if (!stObj || !stObj.editingBy) return '';
+      if (!stObj.editingAtMs || (Date.now() - stObj.editingAtMs) > EDIT_LOCK_TTL_MS) return '';
+      return stObj.editingBy;
     }
 
     function startRealtimeChecksListener() {
@@ -736,12 +824,18 @@
             tsText = dt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' +
                      dt.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
           }
+          const editMs = (d.editingAt && typeof d.editingAt.toMillis === 'function') ? d.editingAt.toMillis() : (d.editingAtMs || 0);
           nextState[doc.id] = {
             status: d.status || 'MISSING',
             note: d.note || '',
             checkedBy: d.checkedBy || '',
             checkedAtText: tsText,
-            locked: !!d.locked
+            locked: !!d.locked,
+            editingBy: (d.editingBy || '').toLowerCase(),
+            editingAtMs: editMs,
+            partChecks: d.partChecks || {},
+            extraItems: Array.isArray(d.extraItems) ? d.extraItems : [],
+            photoCount: Number(d.photoCount || 0)
           };
         });
         checkState = nextState;
@@ -749,6 +843,9 @@
         if (_appStarted) {
           updateStats();
           renderCases();
+          if (currentOpenModalKey) {
+            updateModalLockBanner(currentOpenModalKey);
+          }
         }
       }, (err) => {
         console.error('Firestore snapshot error:', err);
@@ -819,7 +916,118 @@
       return false;
     }
 
+    async function handleGoogleLogin() {
+      const errEl = document.getElementById('authError');
+      const btn = document.getElementById('googleSignInBtn');
+      if (errEl) errEl.classList.add('hidden');
+      if (!initFirebaseIfReady()) {
+        if (errEl) { errEl.innerText = 'Vui lòng nhập firebaseConfig trước.'; errEl.classList.remove('hidden'); }
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang kết nối Google...</span>'; }
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        const cred = await fbAuth.signInWithPopup(provider);
+        await onFirebaseSignedIn(cred.user);
+      } catch (err) {
+        if (errEl) {
+          errEl.innerText = err.message || 'Đăng nhập Google thất bại!';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-brands fa-google text-rose-500"></i><span>Đăng nhập bằng Google</span>'; }
+      }
+    }
+
+    function openUserMgmtModal() {
+      if (currentUserRole !== 'admin') return;
+      document.getElementById('userMgmtModal').classList.remove('hidden');
+      loadUsersList();
+    }
+
+    function closeUserMgmtModal() {
+      document.getElementById('userMgmtModal').classList.add('hidden');
+    }
+
+    async function loadUsersList() {
+      const tbody = document.getElementById('userMgmtList');
+      if (!tbody || !fbDb) return;
+      tbody.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang tải...</td></tr>';
+      try {
+        const snap = await fbDb.collection('users').get();
+        const rows = [];
+        snap.forEach(doc => rows.push({ email: doc.id, role: (doc.data() && doc.data().role) || 'viewer' }));
+        rows.sort((a, b) => a.email.localeCompare(b.email));
+        if (rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400">Chưa có user nào</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(u => `
+          <tr>
+            <td class="px-3 py-2 font-mono text-[11px] break-all">${escapeHtml(u.email)}</td>
+            <td class="px-3 py-2">
+              <select onchange="updateUserRole('${escapeHtml(u.email)}', this.value)" class="px-2 py-1 border border-slate-300 rounded text-[11px] font-semibold bg-white">
+                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>admin</option>
+                <option value="checker" ${u.role === 'checker' ? 'selected' : ''}>checker</option>
+                <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>viewer</option>
+              </select>
+            </td>
+            <td class="px-3 py-2 text-right">
+              ${u.email === currentUserEmail ? '<span class="text-[10px] text-slate-400">Bạn</span>' : `
+                <button onclick="deleteUserRole('${escapeHtml(u.email)}')" class="text-rose-500 hover:text-rose-700 p-1" title="Xóa">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              `}
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="3" class="px-3 py-4 text-center text-rose-600">${escapeHtml(e.message)}</td></tr>`;
+      }
+    }
+
+    async function handleAddUserRole(ev) {
+      if (ev) ev.preventDefault();
+      if (currentUserRole !== 'admin') return false;
+      const email = (document.getElementById('newUserEmail').value || '').trim().toLowerCase();
+      const role = document.getElementById('newUserRole').value || 'checker';
+      if (!email) return false;
+      try {
+        await fbDb.collection('users').doc(email).set({ role, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        document.getElementById('newUserEmail').value = '';
+        showToast('Đã cấp quyền', `${email} → ${role}`, true);
+        loadUsersList();
+      } catch (e) {
+        showToast('Lỗi phân quyền', e.message, false);
+      }
+      return false;
+    }
+
+    async function updateUserRole(email, role) {
+      if (currentUserRole !== 'admin') return;
+      try {
+        await fbDb.collection('users').doc(email).set({ role, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        showToast('Đã cập nhật quyền', `${email} → ${role}`, true);
+      } catch (e) {
+        showToast('Lỗi cập nhật', e.message, false);
+      }
+    }
+
+    async function deleteUserRole(email) {
+      if (currentUserRole !== 'admin' || email === currentUserEmail) return;
+      if (!confirm(`Xóa quyền của ${email}?`)) return;
+      try {
+        await fbDb.collection('users').doc(email).delete();
+        showToast('Đã xóa quyền', email, true);
+        loadUsersList();
+      } catch (e) {
+        showToast('Lỗi xóa', e.message, false);
+      }
+    }
+
     async function logoutAuth() {
+      if (currentOpenModalKey) await releaseEditLock(currentOpenModalKey);
       if (unsubscribeChecks) { unsubscribeChecks(); unsubscribeChecks = null; }
       if (fbAuth) { try { await fbAuth.signOut(); } catch (e) {} }
       location.reload();
@@ -1088,9 +1296,23 @@ function init() {
 
     let pendingConfirm = null;
 
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function canModifyBox(cur, targetStatus) {
       if (currentUserRole === 'viewer') {
         showToast('Chỉ xem (Viewer)', 'Tài khoản của bạn không có quyền thao tác check', false);
+        return false;
+      }
+      const activeEditor = getActiveEditor(cur);
+      if (activeEditor && activeEditor !== currentUserEmail && currentUserRole !== 'admin') {
+        showToast('Đang có người thao tác', `Box đang được ${activeEditor} giữ lượt chỉnh sửa!`, false);
         return false;
       }
       if (cur && cur.locked && cur.status !== 'MISSING' && currentUserRole !== 'admin' && cur.checkedBy && cur.checkedBy !== currentUserEmail) {
@@ -1104,6 +1326,65 @@ function init() {
       return true;
     }
 
+    async function acquireEditLock(key) {
+      if (!fbDb || !currentUserEmail || currentUserRole === 'viewer') return { ok: false, editor: '' };
+      const docRef = fbDb.collection('dot2_checks').doc(key);
+      try {
+        let holder = '';
+        await fbDb.runTransaction(async (tx) => {
+          const snap = await tx.get(docRef);
+          const d = snap.exists ? (snap.data() || {}) : {};
+          const editMs = (d.editingAt && typeof d.editingAt.toMillis === 'function') ? d.editingAt.toMillis() : 0;
+          const existingEditor = (d.editingBy || '').toLowerCase();
+          if (existingEditor && existingEditor !== currentUserEmail && (Date.now() - editMs) < EDIT_LOCK_TTL_MS) {
+            holder = existingEditor;
+            return;
+          }
+          tx.set(docRef, {
+            editingBy: currentUserEmail,
+            editingAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+          holder = currentUserEmail;
+        });
+        return { ok: holder === currentUserEmail, editor: holder };
+      } catch (e) {
+        console.warn('acquireEditLock failed:', e);
+        return { ok: true, editor: currentUserEmail };
+      }
+    }
+
+    async function releaseEditLock(key, force = false) {
+      if (!fbDb || !key || !currentUserEmail) return;
+      const docRef = fbDb.collection('dot2_checks').doc(key);
+      try {
+        await fbDb.runTransaction(async (tx) => {
+          const snap = await tx.get(docRef);
+          if (!snap.exists) return;
+          const d = snap.data() || {};
+          const existingEditor = (d.editingBy || '').toLowerCase();
+          if (force || existingEditor === currentUserEmail) {
+            tx.set(docRef, { editingBy: '', editingAt: null }, { merge: true });
+          }
+        });
+      } catch (e) {
+        console.warn('releaseEditLock failed:', e);
+      }
+    }
+
+    async function forceReleaseEditLock(key) {
+      if (currentUserRole !== 'admin') return;
+      await releaseEditLock(key, true);
+      await acquireEditLock(key);
+      showToast('Đã chiếm quyền (Admin)', `Bạn đang giữ lượt thao tác Box ${key}`, true);
+      showModal(key);
+    }
+
+    window.addEventListener('pagehide', () => {
+      if (currentOpenModalKey) {
+        releaseEditLock(currentOpenModalKey);
+      }
+    });
+
     async function runMutexStatusTransaction(key, targetStatus, customNote = undefined) {
       const cur = checkState[key] || { status: 'MISSING', note: '' };
       if (!canModifyBox(cur, targetStatus)) return;
@@ -1112,6 +1393,13 @@ function init() {
         await fbDb.runTransaction(async (tx) => {
           const snap = await tx.get(docRef);
           const existing = snap.exists ? snap.data() : null;
+          if (existing) {
+            const editMs = (existing.editingAt && typeof existing.editingAt.toMillis === 'function') ? existing.editingAt.toMillis() : 0;
+            const ed = (existing.editingBy || '').toLowerCase();
+            if (ed && ed !== currentUserEmail && (Date.now() - editMs) < EDIT_LOCK_TTL_MS && currentUserRole !== 'admin') {
+              throw new Error(`EDITING_BY:${ed}`);
+            }
+          }
           if (existing && existing.locked && existing.status !== 'MISSING') {
             if (currentUserRole !== 'admin' && existing.checkedBy && existing.checkedBy !== currentUserEmail) {
               throw new Error(`LOCKED_BY:${existing.checkedBy}`);
@@ -1128,7 +1416,7 @@ function init() {
               checkedBy: '',
               checkedAt: firebase.firestore.FieldValue.serverTimestamp(),
               locked: false
-            });
+            }, { merge: true });
           } else {
             tx.set(docRef, {
               status: targetStatus,
@@ -1136,7 +1424,7 @@ function init() {
               checkedBy: currentUserEmail,
               checkedAt: firebase.firestore.FieldValue.serverTimestamp(),
               locked: true
-            });
+            }, { merge: true });
           }
         });
         showToast(targetStatus === 'MISSING' ? 'Đã mở khóa Box' : 'Đã đồng bộ & khóa Mutex', `${key} · ${currentUserEmail}`, true);
@@ -1146,7 +1434,11 @@ function init() {
         }
       } catch (err) {
         const msg = String(err.message || err);
-        if (msg.startsWith('LOCKED_BY:')) {
+        if (msg.startsWith('EDITING_BY:')) {
+          const who = msg.replace('EDITING_BY:', '');
+          playBeep(false);
+          showToast('Đang có người thao tác', `Box ${key} đang được ${who} giữ lượt chỉnh sửa!`, false);
+        } else if (msg.startsWith('LOCKED_BY:')) {
           const who = msg.replace('LOCKED_BY:', '');
           playBeep(false);
           showToast('Trùng thao tác (Mutex)', `Box ${key} vừa được ${who} khóa trước đó!`, false);
@@ -1843,8 +2135,15 @@ function init() {
       const onScanSuccess = (decodedText) => {
         const statusEl = document.getElementById('scannerStatus');
         if (statusEl) statusEl.innerHTML = `<span class="text-emerald-400 font-bold"><i class="fa-solid fa-check-circle mr-1"></i> Đã nhận mã: ${decodedText}</span>`;
+        const cb = scannerTargetCallback;
+        scannerTargetCallback = null;
         closeScannerModal();
-        handleScannedCode(decodedText);
+        if (typeof cb === 'function') {
+          playBeep(true);
+          cb(decodedText);
+        } else {
+          handleScannedCode(decodedText);
+        }
       };
 
       const statusEl = document.getElementById('scannerStatus');
@@ -2208,7 +2507,13 @@ function init() {
           : (meta.station === 'TT2 (Q3)' ? 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:bg-indigo-100' : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100');
 
         const card = document.createElement('div');
-        card.className = `bg-white px-3 py-2.5 rounded-xl border ${cardBorder} shadow-sm transition flex flex-col sm:flex-row gap-2 sm:gap-3 items-start sm:items-center justify-between`;
+        const activeEditor = getActiveEditor(curState);
+        const isLockedByOtherEditor = activeEditor && activeEditor !== currentUserEmail;
+        card.className = `bg-white px-3 py-2.5 rounded-xl border ${isLockedByOtherEditor ? 'border-rose-400 ring-1 ring-rose-200' : cardBorder} shadow-sm transition flex flex-col sm:flex-row gap-2 sm:gap-3 items-start sm:items-center justify-between`;
+
+        const photoBadge = curState.photoCount > 0 ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold"><i class="fa-solid fa-camera mr-0.5"></i>${curState.photoCount}</span>` : '';
+        const extraBadge = (curState.extraItems && curState.extraItems.length > 0) ? `<span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">+${curState.extraItems.length} ngoài PL</span>` : '';
+        const editorBadge = isLockedByOtherEditor ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-bold animate-pulse"><i class="fa-solid fa-lock mr-0.5"></i>${escapeHtml(activeEditor)} đang sửa</span>` : '';
 
         card.innerHTML = `
           <div class="flex-1 min-w-0 w-full cursor-pointer" onclick="showModal('${key}')">
@@ -2221,6 +2526,9 @@ function init() {
                       class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-mono font-bold px-1.5 py-0.5 rounded text-[11px] transition">
                   <i class="fa-solid fa-tag text-amber-700 mr-1 text-[10px]"></i>${meta.labelCode}
                 </span>
+                ${photoBadge}
+                ${extraBadge}
+                ${editorBadge}
               </div>
               ${statusBadge}
             </div>
@@ -2275,32 +2583,439 @@ function init() {
       }
     }
 
-    function showModal(key) {
+    let scannerTargetCallback = null;
+
+    function openScannerForField(cb) {
+      scannerTargetCallback = cb;
+      openScannerModal();
+    }
+
+    async function ensureTesseractLoaded() {
+      if (window.Tesseract) return;
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.onload = resolve;
+        s.onerror = () => reject(new Error('Không tải được thư viện OCR'));
+        document.head.appendChild(s);
+      });
+    }
+
+    function triggerOcrForField(onResult) {
+      const inp = document.getElementById('ocrFileInput');
+      if (!inp) return;
+      inp.value = '';
+      inp.onchange = async () => {
+        const file = inp.files && inp.files[0];
+        if (!file) return;
+        showToast('Đang nhận diện chữ (OCR)...', 'Vui lòng chờ vài giây', true);
+        try {
+          await ensureTesseractLoaded();
+          const res = await Tesseract.recognize(file, 'eng');
+          const rawText = (res && res.data && res.data.text) ? res.data.text : '';
+          const lines = rawText.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+          // Ưu tiên token dạng SN/Model (chữ+số liền nhau >= 6 ký tự) nếu có
+          const snMatch = rawText.match(/\b[A-Z0-9][A-Z0-9\-_]{5,}\b/i);
+          const best = snMatch ? snMatch[0].trim() : (lines[0] || '');
+          if (best) {
+            playBeep(true);
+            onResult(best);
+            showToast('OCR thành công', `Đã điền: ${best}`, true);
+          } else {
+            showToast('OCR không đọc được chữ', 'Hãy chụp rõ nét hơn hoặc nhập tay', false);
+          }
+        } catch (err) {
+          showToast('Lỗi OCR', err.message || 'Không thể nhận diện ảnh', false);
+        }
+      };
+      inp.click();
+    }
+
+    function compressImageToJpegDataUrl(file, maxDim = 900, quality = 0.65) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('File không phải ảnh hợp lệ'));
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function isBoxEditableByMe(key) {
+      if (currentUserRole === 'viewer') return false;
+      const st = checkState[key] || {};
+      const activeEditor = getActiveEditor(st);
+      if (activeEditor && activeEditor !== currentUserEmail) return false;
+      if (st.locked && st.status !== 'MISSING' && currentUserRole !== 'admin' && st.checkedBy && st.checkedBy !== currentUserEmail) return false;
+      return true;
+    }
+
+    async function saveBoxDetailsFields(key, patch) {
+      if (!fbDb) return;
+      if (!isBoxEditableByMe(key)) {
+        showToast('Không thể chỉnh sửa', 'Box đang được người khác giữ lượt hoặc đã khóa', false);
+        return;
+      }
+      try {
+        await fbDb.collection('dot2_checks').doc(key).set({
+          ...patch,
+          editingBy: currentUserEmail,
+          editingAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+      } catch (e) {
+        showToast('Lỗi lưu chi tiết', e.message, false);
+      }
+    }
+
+    function togglePartPresent(key, idx, present) {
+      const st = checkState[key] || {};
+      const partChecks = { ...(st.partChecks || {}) };
+      const cur = partChecks[idx] || {};
+      partChecks[idx] = { ...cur, present };
+      checkState[key] = { ...st, partChecks };
+      saveBoxDetailsFields(key, { partChecks });
+      renderModalPartsAndExtras(key);
+    }
+
+    function updatePartActualSn(key, idx, val) {
+      const st = checkState[key] || {};
+      const partChecks = { ...(st.partChecks || {}) };
+      const cur = partChecks[idx] || { present: true };
+      partChecks[idx] = { ...cur, actualSn: val.trim() };
+      checkState[key] = { ...st, partChecks };
+      saveBoxDetailsFields(key, { partChecks });
+    }
+
+    function addExtraItem(key) {
+      if (!isBoxEditableByMe(key)) return;
+      const st = checkState[key] || {};
+      const extraItems = Array.isArray(st.extraItems) ? [...st.extraItems] : [];
+      extraItems.push({ model: '', sn: '', desc: 'Vật tư ngoài PL', qty: 1, note: '' });
+      checkState[key] = { ...st, extraItems };
+      saveBoxDetailsFields(key, { extraItems });
+      renderModalPartsAndExtras(key);
+    }
+
+    function updateExtraItem(key, idx, field, val) {
+      const st = checkState[key] || {};
+      const extraItems = Array.isArray(st.extraItems) ? [...st.extraItems] : [];
+      if (!extraItems[idx]) return;
+      extraItems[idx] = { ...extraItems[idx], [field]: field === 'qty' ? Number(val || 1) : val };
+      checkState[key] = { ...st, extraItems };
+      saveBoxDetailsFields(key, { extraItems });
+    }
+
+    function removeExtraItem(key, idx) {
+      if (!isBoxEditableByMe(key)) return;
+      const st = checkState[key] || {};
+      const extraItems = Array.isArray(st.extraItems) ? [...st.extraItems] : [];
+      extraItems.splice(idx, 1);
+      checkState[key] = { ...st, extraItems };
+      saveBoxDetailsFields(key, { extraItems });
+      renderModalPartsAndExtras(key);
+    }
+
+    async function loadBoxPhotos(key) {
+      const grid = document.getElementById('boxPhotosGrid');
+      const countEl = document.getElementById('boxPhotosCount');
+      if (!fbDb || !grid) return;
+      try {
+        const snap = await fbDb.collection('dot2_checks').doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
+        currentModalPhotos = [];
+        snap.forEach(doc => currentModalPhotos.push({ id: doc.id, ...doc.data() }));
+        if (countEl) countEl.innerText = `${currentModalPhotos.length}/20`;
+        renderBoxPhotosGrid(key);
+      } catch (e) {
+        grid.innerHTML = `<div class="col-span-full text-[11px] text-rose-600">Lỗi tải ảnh: ${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function renderBoxPhotosGrid(key) {
+      const grid = document.getElementById('boxPhotosGrid');
+      const countEl = document.getElementById('boxPhotosCount');
+      if (!grid) return;
+      if (countEl) countEl.innerText = `${currentModalPhotos.length}/20`;
+      const editable = isBoxEditableByMe(key);
+      if (currentModalPhotos.length === 0) {
+        grid.innerHTML = '<div class="col-span-full text-[11px] text-slate-400 italic py-2 text-center">Chưa có ảnh chụp thực tế</div>';
+        return;
+      }
+      grid.innerHTML = currentModalPhotos.map((p, i) => `
+        <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
+          <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="Ảnh ${i + 1}">
+          ${editable ? `
+            <button type="button" onclick="deleteBoxPhoto('${key}', '${p.id}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 text-white text-[10px] flex items-center justify-center shadow hover:bg-rose-700" title="Xóa ảnh">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          ` : ''}
+          <div class="absolute bottom-0 inset-x-0 bg-black/55 text-white text-[9px] px-1 py-0.5 truncate">${escapeHtml(p.uploadedBy || '')}</div>
+        </div>
+      `).join('');
+    }
+
+    function openPhotoPreview(photoId) {
+      const p = currentModalPhotos.find(x => x.id === photoId);
+      if (!p) return;
+      document.getElementById('photoPreviewImg').src = p.dataUrl;
+      document.getElementById('photoPreviewModal').classList.remove('hidden');
+    }
+
+    function triggerBoxPhotoUpload(key, fromCamera) {
+      if (!isBoxEditableByMe(key)) {
+        showToast('Không thể thêm ảnh', 'Box đang được người khác giữ lượt hoặc đã khóa', false);
+        return;
+      }
+      if (currentModalPhotos.length >= 20) {
+        showToast('Đã đạt giới hạn', 'Tối đa 20 ảnh cho mỗi Box (< 20 bức)', false);
+        return;
+      }
+      const inp = document.getElementById(fromCamera ? 'boxPhotoInput' : 'boxGalleryInput');
+      if (!inp) return;
+      inp.value = '';
+      inp.onchange = () => handleBoxPhotoFiles(key, inp.files);
+      inp.click();
+    }
+
+    async function handleBoxPhotoFiles(key, fileList) {
+      if (!fileList || fileList.length === 0) return;
+      const remaining = 19 - currentModalPhotos.length; // < 20 bức (tối đa 19 hoặc 20)
+      if (remaining <= 0) {
+        showToast('Giới hạn ảnh', 'Số lượng ảnh mỗi box phải dưới 20 bức (tối đa 19 ảnh)', false);
+        return;
+      }
+      const files = Array.from(fileList).slice(0, remaining);
+      showToast('Đang nén & tải ảnh...', `Xử lý ${files.length} ảnh`, true);
+      try {
+        const photosCol = fbDb.collection('dot2_checks').doc(key).collection('photos');
+        for (const f of files) {
+          const dataUrl = await compressImageToJpegDataUrl(f, 850, 0.65);
+          await photosCol.add({
+            dataUrl,
+            uploadedBy: currentUserEmail,
+            uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        }
+        const newCount = currentModalPhotos.length + files.length;
+        await fbDb.collection('dot2_checks').doc(key).set({
+          photoCount: newCount,
+          editingBy: currentUserEmail,
+          editingAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        showToast('Đã lưu ảnh lên Cloud', `${files.length} ảnh đã được đồng bộ`, true);
+        await loadBoxPhotos(key);
+      } catch (e) {
+        showToast('Lỗi lưu ảnh', e.message, false);
+      }
+    }
+
+    async function deleteBoxPhoto(key, photoId) {
+      if (!isBoxEditableByMe(key)) return;
+      try {
+        await fbDb.collection('dot2_checks').doc(key).collection('photos').doc(photoId).delete();
+        currentModalPhotos = currentModalPhotos.filter(x => x.id !== photoId);
+        await fbDb.collection('dot2_checks').doc(key).set({ photoCount: currentModalPhotos.length }, { merge: true });
+        renderBoxPhotosGrid(key);
+        showToast('Đã xóa ảnh', key, true);
+      } catch (e) {
+        showToast('Lỗi xóa ảnh', e.message, false);
+      }
+    }
+
+    function updateModalLockBanner(key) {
+      const banner = document.getElementById('modalLockBanner');
+      if (!banner) return;
+      const st = checkState[key] || {};
+      const activeEditor = getActiveEditor(st);
+      if (activeEditor && activeEditor !== currentUserEmail) {
+        banner.className = 'mb-3 p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 flex flex-wrap items-center justify-between gap-2 text-xs';
+        banner.innerHTML = `
+          <div class="flex items-center gap-2 font-bold">
+            <i class="fa-solid fa-lock text-rose-600"></i>
+            <span>Đang được <u>${escapeHtml(activeEditor)}</u> giữ lượt thao tác (chỉ xem)</span>
+          </div>
+          ${currentUserRole === 'admin' ? `<button type="button" onclick="forceReleaseEditLock('${key}')" class="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[11px] font-bold">Chiếm quyền (Admin)</button>` : ''}
+        `;
+      } else if (activeEditor === currentUserEmail) {
+        banner.className = 'mb-3 p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-between gap-2 text-[11px]';
+        banner.innerHTML = `
+          <span><i class="fa-solid fa-lock-open mr-1"></i>Bạn đang giữ lượt chỉnh sửa Box này (nhả khóa khi đóng)</span>
+          <button type="button" onclick="closeModal()" class="px-2 py-0.5 bg-white border border-emerald-300 hover:bg-emerald-100 rounded text-[10px] font-bold">Nhả khóa &amp; Đóng</button>
+        `;
+      } else {
+        banner.className = 'hidden';
+        banner.innerHTML = '';
+      }
+    }
+
+    function renderModalPartsAndExtras(key) {
+      const c = RAW_CASES.find(x => getCaseKey(x) === key);
+      if (!c) return;
+      const st = checkState[key] || {};
+      const partChecks = st.partChecks || {};
+      const extraItems = Array.isArray(st.extraItems) ? st.extraItems : [];
+      const editable = isBoxEditableByMe(key);
+
+      const tbody = document.getElementById('modalPartsTbody');
+      if (tbody) {
+        let rowsHtml = '';
+        c.items.forEach((it, idx) => {
+          const cls = classifyDeviceItem(it.desc, it.model);
+          const pc = partChecks[idx] || {};
+          const present = pc.present !== false; // mặc định Có (true), bấm Thiếu -> false
+          const actualSn = pc.actualSn || '';
+          const snHtml = [
+            it.sn ? `<div class="font-mono text-[11px] font-semibold text-indigo-950">${escapeHtml(it.sn)}</div>` : '',
+            it.alt_sn ? `<div class="font-mono text-[10px] text-amber-800">Phụ: ${escapeHtml(it.alt_sn)}</div>` : ''
+          ].filter(Boolean).join('') || '<span class="text-slate-300 text-xs">—</span>';
+
+          rowsHtml += `
+            <tr class="${present ? 'hover:bg-indigo-50/40' : 'bg-rose-50/70'}">
+              <td class="px-2 py-2 text-center text-[11px] font-bold text-slate-500 align-top">${idx + 1}</td>
+              <td class="px-2 py-2 align-top">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-black text-slate-900 text-xs font-mono">${escapeHtml(it.model || it.part_no)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${cls.badgeClass}">${cls.name}</span>
+                </div>
+                <div class="text-[11px] text-slate-600 mt-0.5 leading-snug">${escapeHtml(it.desc)}</div>
+                ${it.part_no ? `<div class="text-[10px] text-slate-400 font-mono mt-0.5">Part: ${escapeHtml(it.part_no)}</div>` : ''}
+                <div class="mt-1.5 flex items-center gap-1">
+                  <input type="text" id="partSn_${idx}" value="${escapeHtml(actualSn)}" ${editable ? '' : 'disabled'}
+                         onchange="updatePartActualSn('${key}', ${idx}, this.value)"
+                         placeholder="SN thực tế (nếu khác PL)..."
+                         class="flex-1 min-w-0 px-2 py-1 text-[11px] font-mono bg-white border border-slate-300 rounded focus:outline-none focus:border-indigo-500 disabled:bg-slate-100">
+                  ${editable ? `
+                    <button type="button" onclick="openScannerForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v);} })"
+                            class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[11px]" title="Quét QR/Barcode SN">
+                      <i class="fa-solid fa-qrcode"></i>
+                    </button>
+                    <button type="button" onclick="triggerOcrForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v);} })"
+                            class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded text-[11px]" title="Đọc chữ tem (OCR)">
+                      <i class="fa-solid fa-font"></i>
+                    </button>
+                  ` : ''}
+                </div>
+              </td>
+              <td class="px-2 py-2 align-top break-all">${snHtml}</td>
+              <td class="px-2 py-2 text-right align-top whitespace-nowrap">
+                <span class="inline-block bg-blue-50 border border-blue-200 text-blue-800 font-mono font-black px-2 py-0.5 rounded text-xs mb-1">${it.qty} ${escapeHtml(it.uom)}</span>
+                <div class="flex justify-end gap-1 mt-1">
+                  <button type="button" ${editable ? `onclick="togglePartPresent('${key}', ${idx}, true)"` : 'disabled'}
+                          class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${present ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-500 border-slate-300'}">
+                    Có
+                  </button>
+                  <button type="button" ${editable ? `onclick="togglePartPresent('${key}', ${idx}, false)"` : 'disabled'}
+                          class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${!present ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-500 border-slate-300'}">
+                    Thiếu
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        });
+        tbody.innerHTML = rowsHtml;
+      }
+
+      const extraWrap = document.getElementById('modalExtraItemsWrap');
+      if (extraWrap) {
+        if (extraItems.length === 0) {
+          extraWrap.innerHTML = '<div class="text-[11px] text-slate-400 italic py-1.5">Không có vật tư phát sinh ngoài PL</div>';
+        } else {
+          extraWrap.innerHTML = extraItems.map((ex, i) => `
+            <div class="p-2 bg-purple-50/60 border border-purple-200 rounded-lg space-y-1.5">
+              <div class="flex items-center gap-1.5">
+                <input type="text" value="${escapeHtml(ex.model || '')}" ${editable ? '' : 'disabled'}
+                       onchange="updateExtraItem('${key}', ${i}, 'model', this.value)"
+                       placeholder="Model / Tên vật tư..." class="flex-1 px-2 py-1 text-[11px] font-semibold bg-white border border-purple-200 rounded">
+                <input type="number" min="1" value="${ex.qty || 1}" ${editable ? '' : 'disabled'}
+                       onchange="updateExtraItem('${key}', ${i}, 'qty', this.value)"
+                       class="w-14 px-2 py-1 text-[11px] font-mono bg-white border border-purple-200 rounded text-center" title="SL">
+                ${editable ? `<button type="button" onclick="removeExtraItem('${key}', ${i})" class="text-rose-500 hover:text-rose-700 px-1"><i class="fa-solid fa-trash text-xs"></i></button>` : ''}
+              </div>
+              <div class="flex items-center gap-1">
+                <input type="text" id="extraSn_${i}" value="${escapeHtml(ex.sn || '')}" ${editable ? '' : 'disabled'}
+                       onchange="updateExtraItem('${key}', ${i}, 'sn', this.value)"
+                       placeholder="Serial Number (SN)..." class="flex-1 px-2 py-1 text-[11px] font-mono bg-white border border-purple-200 rounded">
+                ${editable ? `
+                  <button type="button" onclick="openScannerForField(v => { const el=document.getElementById('extraSn_${i}'); if(el){el.value=v; updateExtraItem('${key}', ${i}, 'sn', v);} })"
+                          class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[11px]" title="Quét QR/Barcode">
+                    <i class="fa-solid fa-qrcode"></i>
+                  </button>
+                  <button type="button" onclick="triggerOcrForField(v => { const el=document.getElementById('extraSn_${i}'); if(el){el.value=v; updateExtraItem('${key}', ${i}, 'sn', v);} })"
+                          class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded text-[11px]" title="OCR tem chữ">
+                    <i class="fa-solid fa-font"></i>
+                  </button>
+                ` : ''}
+              </div>
+              <input type="text" value="${escapeHtml(ex.note || '')}" ${editable ? '' : 'disabled'}
+                     onchange="updateExtraItem('${key}', ${i}, 'note', this.value)"
+                     placeholder="Ghi chú (dư ngoài PL, tình trạng...)" class="w-full px-2 py-1 text-[11px] bg-white border border-purple-200 rounded">
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    async function showModal(key) {
       const c = RAW_CASES.find(x => getCaseKey(x) === key);
       if (!c) return;
 
+      if (currentOpenModalKey && currentOpenModalKey !== key) {
+        releaseEditLock(currentOpenModalKey);
+      }
+      currentOpenModalKey = key;
+      if (editLockHeartbeatTimer) clearInterval(editLockHeartbeatTimer);
+
+      // Chiếm quyền edit live mutex nếu chưa bị ai khóa
+      if (currentUserRole !== 'viewer') {
+        await acquireEditLock(key);
+        editLockHeartbeatTimer = setInterval(() => {
+          if (currentOpenModalKey === key && isBoxEditableByMe(key)) {
+            acquireEditLock(key);
+          }
+        }, 60000);
+      }
+
       const meta = getBoxSummaryMeta(c);
       const modalSt = (checkState[key] && checkState[key].status) || 'MISSING';
+      const editable = isBoxEditableByMe(key);
       document.getElementById('modalTitle').innerText = `BOX ${c.box_name || 'N/A'} (CASE #${c.case_no})`;
       document.getElementById('modalSubtitle').innerText = `${meta.station} • ${meta.sysLabel} (${meta.dotLabel})`;
 
       let html = `
+        <div id="modalLockBanner" class="hidden"></div>
+
         <!-- Thanh thao tác nhanh trong Popup -->
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
           <div class="text-xs font-bold ${modalSt === 'OK' ? 'text-emerald-700' : (modalSt === 'ISSUE' ? 'text-amber-700' : 'text-slate-600')}">
             ${modalSt === 'OK' ? '<i class="fa-solid fa-circle-check mr-1"></i>Đã kiểm tra xong' : (modalSt === 'ISSUE' ? '<i class="fa-solid fa-triangle-exclamation mr-1"></i>Đang ghi nhận lỗi' : '<i class="fa-regular fa-clock mr-1"></i>Chưa kiểm tra')}
           </div>
           <div class="flex items-center gap-1.5">
-            <button ${modalSt === 'OK' ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK'); showModal('${key}')"`}
-                    class="px-3 py-1.5 ${modalSt === 'OK' ? 'bg-emerald-600 text-white cursor-default' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm'} rounded-lg text-xs font-bold transition flex items-center gap-1">
+            <button ${(modalSt === 'OK' || !editable) ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`}
+                    class="px-3 py-1.5 ${modalSt === 'OK' ? 'bg-emerald-600 text-white cursor-default' : (!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm')} rounded-lg text-xs font-bold transition flex items-center gap-1">
               <i class="fa-solid fa-check"></i><span>${modalSt === 'OK' ? 'Đã check ✓' : 'Xác nhận Đã check'}</span>
             </button>
-            <button onclick="requestStatusChange('${key}', 'ISSUE'); showModal('${key}')"
-                    class="px-2.5 py-1.5 ${modalSt === 'ISSUE' ? 'bg-amber-500 text-white' : 'bg-white hover:bg-slate-100 border border-slate-300 text-slate-700'} rounded-lg text-xs font-semibold transition">
+            <button ${!editable ? 'disabled' : `onclick="requestStatusChange('${key}', 'ISSUE')"`}
+                    class="px-2.5 py-1.5 ${modalSt === 'ISSUE' ? 'bg-amber-500 text-white' : (!editable ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-white hover:bg-slate-100 border border-slate-300 text-slate-700')} rounded-lg text-xs font-semibold transition">
               Báo lỗi
             </button>
-            ${modalSt !== 'MISSING' ? `
-              <button onclick="requestStatusChange('${key}', 'MISSING'); showModal('${key}')"
+            ${(modalSt !== 'MISSING' && editable) ? `
+              <button onclick="requestStatusChange('${key}', 'MISSING')"
                       class="px-2 py-1.5 bg-white hover:bg-rose-50 border border-slate-300 text-slate-500 hover:text-rose-600 rounded-lg text-xs transition" title="Đặt lại Chưa kiểm">
                 <i class="fa-solid fa-rotate-left"></i>
               </button>
@@ -2347,67 +3062,77 @@ function init() {
           ` : ''}
         </div>
 
-        <!-- Bảng hàng bên trong Box -->
+        <!-- Khối A: Bảng hàng bên trong Box theo PL -->
         <div class="flex items-center justify-between mb-1.5">
           <p class="font-bold text-slate-800 text-[11px] uppercase tracking-wider">
-            Bên trong Box có (${c.items.length} mục):
+            Khối A · Vật tư theo PL (${c.items.length} mục):
           </p>
-          <span class="text-[10px] text-slate-500">So khớp thực tế &amp; Annex</span>
+          <span class="text-[10px] text-slate-500">Gạt Có/Thiếu &amp; quét QR/OCR SN</span>
         </div>
-        <div class="overflow-x-auto rounded-lg border border-slate-300">
+        <div class="overflow-x-auto rounded-lg border border-slate-300 mb-3">
           <table class="w-full text-left border-collapse">
             <thead class="bg-slate-800 text-white text-[10px] uppercase">
               <tr>
                 <th class="px-2 py-1.5 text-center w-8">#</th>
-                <th class="px-2 py-1.5">Model / Thiết bị</th>
-                <th class="px-2 py-1.5">Serial Number (SN)</th>
-                <th class="px-2 py-1.5 text-right w-20">SL</th>
+                <th class="px-2 py-1.5">Model / Thiết bị / SN thực tế</th>
+                <th class="px-2 py-1.5">SN (PL)</th>
+                <th class="px-2 py-1.5 text-right w-24">SL &amp; Check</th>
               </tr>
             </thead>
-            <tbody class="bg-white divide-y divide-slate-200">
-      `;
-
-      c.items.forEach((it, idx) => {
-        const cls = classifyDeviceItem(it.desc, it.model);
-        const snHtml = [
-          it.sn ? `<div class="font-mono text-[11px] font-semibold text-indigo-950">${it.sn}</div>` : '',
-          it.alt_sn ? `<div class="font-mono text-[10px] text-amber-800">Phụ: ${it.alt_sn}</div>` : ''
-        ].filter(Boolean).join('') || '<span class="text-slate-300 text-xs">—</span>';
-
-        html += `
-              <tr class="hover:bg-indigo-50/40">
-                <td class="px-2 py-2 text-center text-[11px] font-bold text-slate-500 align-top">${idx + 1}</td>
-                <td class="px-2 py-2 align-top">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="font-black text-slate-900 text-xs font-mono">${it.model || it.part_no}</span>
-                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${cls.badgeClass}">${cls.name}</span>
-                  </div>
-                  <div class="text-[11px] text-slate-600 mt-0.5 leading-snug">${it.desc}</div>
-                  ${it.part_no ? `<div class="text-[10px] text-slate-400 font-mono mt-0.5">Part: ${it.part_no}${it.alt_part_no ? ` · Phụ: ${it.alt_part_no}` : ''}</div>` : ''}
-                </td>
-                <td class="px-2 py-2 align-top break-all">${snHtml}</td>
-                <td class="px-2 py-2 text-right align-top whitespace-nowrap">
-                  <span class="inline-block bg-blue-50 border border-blue-200 text-blue-800 font-mono font-black px-2 py-0.5 rounded text-xs">${it.qty} ${it.uom}</span>
-                </td>
-              </tr>
-        `;
-      });
-
-      html += `
-            </tbody>
+            <tbody id="modalPartsTbody" class="bg-white divide-y divide-slate-200"></tbody>
           </table>
+        </div>
+
+        <!-- Khối B: Vật tư thực tế ngoài PL (Dư / Phát sinh) -->
+        <div class="mb-3 p-2.5 rounded-xl border border-purple-200 bg-purple-50/30">
+          <div class="flex items-center justify-between mb-2">
+            <p class="font-bold text-purple-900 text-[11px] uppercase tracking-wider">
+              Khối B · Vật tư thực tế ngoài PL (Dư / Phát sinh)
+            </p>
+            ${editable ? `
+              <button type="button" onclick="addExtraItem('${key}')" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[11px] font-bold">
+                <i class="fa-solid fa-plus mr-1"></i>Thêm vật tư
+              </button>
+            ` : ''}
+          </div>
+          <div id="modalExtraItemsWrap" class="space-y-2"></div>
+        </div>
+
+        <!-- Khối C: Hình ảnh kiểm kê (< 20 bức) -->
+        <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <p class="font-bold text-slate-800 text-[11px] uppercase tracking-wider">
+              Khối C · Ảnh chụp thực tế (<span id="boxPhotosCount">0/20</span>)
+            </p>
+            ${editable ? `
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="triggerBoxPhotoUpload('${key}', true)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold">
+                  <i class="fa-solid fa-camera mr-1"></i>Chụp ảnh
+                </button>
+                <button type="button" onclick="triggerBoxPhotoUpload('${key}', false)" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg text-[11px] font-semibold">
+                  <i class="fa-solid fa-images mr-1"></i>Thư viện
+                </button>
+              </div>
+            ` : ''}
+          </div>
+          <div id="boxPhotosGrid" class="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            <div class="col-span-full text-[11px] text-slate-400 text-center py-2"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang tải ảnh...</div>
+          </div>
         </div>
       `;
       document.getElementById('modalContent').innerHTML = html;
+      updateModalLockBanner(key);
+      renderModalPartsAndExtras(key);
+      loadBoxPhotos(key);
 
       const curSt = checkState[key] ? checkState[key].status : 'MISSING';
       const actionWrap = document.getElementById('modalActionButtons');
       if (actionWrap) {
         actionWrap.innerHTML = `
-          <button ${curSt === 'OK' ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`} class="px-3 py-1.5 ${curSt === 'OK' ? 'bg-emerald-600 text-white opacity-90 cursor-default' : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95'} rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-sm">
+          <button ${(curSt === 'OK' || !editable) ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`} class="px-3 py-1.5 ${curSt === 'OK' ? 'bg-emerald-600 text-white opacity-90 cursor-default' : (!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95')} rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-sm">
             <i class="fa-solid fa-check"></i> ${curSt === 'OK' ? 'Đã check ✓' : 'Đã check'}
           </button>
-          <button onclick="requestStatusChange('${key}', 'ISSUE')" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-sm active:scale-95">
+          <button ${!editable ? 'disabled' : `onclick="requestStatusChange('${key}', 'ISSUE')"`} class="px-3 py-1.5 ${!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-600 text-white active:scale-95'} rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-sm">
             <i class="fa-solid fa-triangle-exclamation"></i> Ghi nhận lỗi
           </button>
         `;
@@ -2418,6 +3143,15 @@ function init() {
 
     function closeModal() {
       document.getElementById('itemModal').classList.add('hidden');
+      if (editLockHeartbeatTimer) {
+        clearInterval(editLockHeartbeatTimer);
+        editLockHeartbeatTimer = null;
+      }
+      if (currentOpenModalKey) {
+        const k = currentOpenModalKey;
+        currentOpenModalKey = null;
+        releaseEditLock(k);
+      }
     }
 
     
@@ -2429,117 +3163,235 @@ function init() {
       document.getElementById('exportModal').classList.add('hidden');
     }
 
-    function exportToExcel() {
+    async function exportToExcel() {
       try {
-        if (typeof XLSX === 'undefined') {
-          alert('Thư viện tạo Excel đang tải, vui lòng kiểm tra kết nối mạng và thử lại sau vài giây!');
+        if (typeof ExcelJS === 'undefined') {
+          alert('Thư viện ExcelJS đang tải, vui lòng thử lại sau vài giây!');
           return;
         }
+        showToast('Đang xuất Excel PL + Ảnh...', 'Vui lòng chờ trong giây lát', true);
 
         const now = new Date();
         const dateStr = now.toLocaleDateString('vi-VN').replace(/\//g, '-');
-        
-        // 1. Sheet Chi Tiết Kiểm Kê 130 Kiện
-        const detailRows = [];
-        RAW_CASES.forEach((c, idx) => {
-          const key = getCaseKey(c);
-          const stObj = checkState[key] || { status: 'MISSING', note: '' };
-          const statusText = stObj.status === 'OK' ? 'ĐÃ CHECK' : (stObj.status === 'ISSUE' ? 'GHI NHẬN LỖI' : 'CHƯA KIỂM');
-          const models = c.items.map(i => i.model).join('; ');
-          const itemDescs = c.items.map(i => i.desc).join('; ');
 
-          detailRows.push({
-            'STT': idx + 1,
-            'Lô Hàng': c.category,
-            'Case No': c.case_no,
-            'Mã Kiện (Box Name)': c.box_name,
-            'Pack Number': c.pack_number || '',
-            'Trạng Thái Kiểm': statusText,
-            'Ghi Chú Kiểm Thực Tế': stObj.note || '',
-            'Mã Nhãn Dán Thùng': c.label_code || '',
-            'File PL BBNT': c.bbnt_file || '',
-            'Sheet PL BBNT': c.bbnt_sheet || '',
-            'Mục (TT) & Dòng PL BBNT': c.bbnt_muc || '',
-            'Trạm Nhận (Theo BBNT)': c.station || '',
-            'Ghi Chú Phân Bổ BBNT': c.bbnt_note || '',
-            'Ghi Chú Đơn Hàng (Site gốc)': c.note || '',
-            'Quy Cách Đóng Gói': c.material || '',
-            'Trọng Lượng GW (kg)': c.gw || '',
-            'Kích Thước': c.size || '',
-            'Model Thiết Bị Bên Trong': models,
-            'Tên Hàng / Mô Tả': itemDescs,
-            'Packing List No': c.pl_no || '',
-            'Hợp Đồng': c.contract_no || ''
-          });
-        });
+        // 1. Tải toàn bộ ảnh của các box có photoCount > 0 từ Firestore
+        const photosByBox = {};
+        if (fbDb) {
+          const keysWithPhotos = RAW_CASES.map(c => getCaseKey(c)).filter(k => checkState[k] && checkState[k].photoCount > 0);
+          await Promise.all(keysWithPhotos.map(async (k) => {
+            try {
+              const snap = await fbDb.collection('dot2_checks').doc(k).collection('photos').orderBy('uploadedAt', 'asc').get();
+              const arr = [];
+              snap.forEach(doc => {
+                const d = doc.data();
+                if (d && d.dataUrl) arr.push(d.dataUrl);
+              });
+              if (arr.length > 0) photosByBox[k] = arr;
+            } catch (e) {
+              console.warn('Skip photos for', k, e);
+            }
+          }));
+        }
 
-        // 2. Sheet Tổng Hợp Đồng Kiểm
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'FTEL Dong Kiem Cloud';
+        wb.created = now;
+
+        // 2. Sheet Tong_Hop
+        const wsSum = wb.addWorksheet('Tong_Hop');
+        wsSum.columns = [
+          { header: 'Hạng Mục / Lô Hàng', key: 'cat', width: 34 },
+          { header: 'Tổng Số Kiện', key: 'total', width: 15 },
+          { header: 'Đã Check (OK)', key: 'ok', width: 16 },
+          { header: 'Ghi Nhận Lỗi', key: 'issue', width: 16 },
+          { header: 'Chưa Kiểm', key: 'missing', width: 16 },
+          { header: 'Tỷ Lệ', key: 'pct', width: 14 },
+          { header: 'Đánh Giá', key: 'eval', width: 26 }
+        ];
+        wsSum.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        wsSum.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+
         const cats = ['IP', 'POWER', 'WDM'];
-      const catLabels = {
-        'IP': 'Lô Thiết bị IP (NetEngine)',
-        'POWER': 'Lô Thiết bị Nguồn (Power)',
-        'WDM': 'Lô Truyền dẫn WDM (OSN 9800)'
-      };
-
-        const summaryRows = [];
-        let grandTotal = 0, grandOk = 0, grandIssue = 0, grandMissing = 0;
-
+        const catLabels = {
+          IP: 'Lô Thiết bị IP (NetEngine)',
+          POWER: 'Lô Thiết bị Nguồn (Power)',
+          WDM: 'Lô Truyền dẫn WDM (OSN 9800)'
+        };
+        let gTotal = 0, gOk = 0, gIssue = 0, gMissing = 0;
         cats.forEach(cat => {
           const catCases = RAW_CASES.filter(x => x.category === cat);
           let ok = 0, issue = 0, missing = 0;
           catCases.forEach(c => {
-            const key = getCaseKey(c);
-            const st = checkState[key] ? checkState[key].status : 'MISSING';
+            const st = (checkState[getCaseKey(c)] && checkState[getCaseKey(c)].status) || 'MISSING';
             if (st === 'OK') ok++;
             else if (st === 'ISSUE') issue++;
             else missing++;
           });
-
-          grandTotal += catCases.length;
-          grandOk += ok;
-          grandIssue += issue;
-          grandMissing += missing;
-
-          summaryRows.push({
-            'Hạng Mục / Lô Hàng': catLabels[cat],
-            'Tổng Số Kiện': catCases.length,
-            'Số Kiện Đạt (OK)': ok,
-            'Số Kiện Bất Thường': issue,
-            'Số Kiện Chưa Thấy / Thiếu': missing,
-            'Tỷ Lệ Hoàn Thành': ((ok / catCases.length) * 100).toFixed(1) + '%',
-            'Đánh Giá': missing === 0 && issue === 0 ? 'Đầy đủ, nguyên vẹn' : 'Cần đối soát lại'
+          gTotal += catCases.length; gOk += ok; gIssue += issue; gMissing += missing;
+          wsSum.addRow({
+            cat: catLabels[cat],
+            total: catCases.length,
+            ok, issue, missing,
+            pct: catCases.length ? ((ok / catCases.length) * 100).toFixed(1) + '%' : '0%',
+            eval: missing === 0 && issue === 0 ? 'Đầy đủ, nguyên vẹn' : 'Cần đối soát lại'
           });
         });
-
-        summaryRows.push({
-          'Hạng Mục / Lô Hàng': 'TỔNG CỘNG 2 LÔ (NGUỒN & ACCU)',
-          'Tổng Số Kiện': grandTotal,
-          'Số Kiện Đạt (OK)': grandOk,
-          'Số Kiện Bất Thường': grandIssue,
-          'Số Kiện Chưa Thấy / Thiếu': grandMissing,
-          'Tỷ Lệ Hoàn Thành': ((grandOk / grandTotal) * 100).toFixed(1) + '%',
-          'Đánh Giá': grandMissing === 0 ? 'ĐÃ NHẬN ĐỦ 100% 84 KIỆN' : `THIẾU ${grandMissing} KIỆN`
+        const totRow = wsSum.addRow({
+          cat: 'TỔNG CỘNG',
+          total: gTotal, ok: gOk, issue: gIssue, missing: gMissing,
+          pct: gTotal ? ((gOk / gTotal) * 100).toFixed(1) + '%' : '0%',
+          eval: gMissing === 0 ? `ĐÃ NHẬN ĐỦ 100% (${gTotal} KIỆN)` : `CÒN THIẾU ${gMissing} KIỆN`
         });
+        totRow.font = { bold: true };
+        totRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
 
-        // Tạo Workbook
-        const wb = XLSX.utils.book_new();
-        const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-        const wsDetail = XLSX.utils.json_to_sheet(detailRows);
-
-        // Canh chỉnh độ rộng cột
-        wsSummary['!cols'] = [{ wch: 35 }, { wch: 15 }, { wch: 18 }, { wch: 18 }, { wch: 25 }, { wch: 18 }, { wch: 25 }];
-        wsDetail['!cols'] = [
-          { wch: 6 }, { wch: 15 }, { wch: 10 }, { wch: 20 }, { wch: 20 },
-          { wch: 22 }, { wch: 25 }, { wch: 30 }, { wch: 18 }, { wch: 18 },
-          { wch: 15 }, { wch: 30 }, { wch: 40 }, { wch: 25 }, { wch: 20 }
+        // 3. Các Sheet theo cấu trúc File PL BBNT gốc
+        const sheetCfg = [
+          { cat: 'IP', name: 'PL_BBNT_IP' },
+          { cat: 'POWER', name: 'PL_BBNT_POWER' },
+          { cat: 'WDM', name: 'PL_BBNT_WDM' }
         ];
 
-        XLSX.utils.book_append_sheet(wb, wsSummary, 'Tong_Hop_Dong_Kiem');
-        XLSX.utils.book_append_sheet(wb, wsDetail, 'Chi_Tiet_84_Kien');
+        for (const sc of sheetCfg) {
+          const catCases = RAW_CASES.filter(x => x.category === sc.cat).slice().sort((a, b) => {
+            const fa = (a.bbnt_file || '') + '|' + (a.bbnt_sheet || '') + '|' + (a.bbnt_muc || '');
+            const fb = (b.bbnt_file || '') + '|' + (b.bbnt_sheet || '') + '|' + (b.bbnt_muc || '');
+            return fa.localeCompare(fb, 'vi', { numeric: true }) || (Number(a.case_no) - Number(b.case_no));
+          });
+          if (catCases.length === 0) continue;
 
-        const fileName = `Ket_Qua_Kiem_Ke_84_Kien_Nguon_ACCU_${dateStr}.xlsx`;
-        XLSX.writeFile(wb, fileName);
-        showToast('Xuất Excel Thành Công', `Đã tải về file: ${fileName}`, true);
+          const maxPhotosInCat = Math.max(1, ...catCases.map(c => (photosByBox[getCaseKey(c)] || []).length));
+          const ws = wb.addWorksheet(sc.name);
+          const cols = [
+            { header: 'File PL BBNT', width: 24 },
+            { header: 'Sheet PL', width: 18 },
+            { header: 'Mục (TT) & Dòng PL', width: 22 },
+            { header: 'Trạm Nhận (Site)', width: 26 },
+            { header: 'Mã Kiện (Box Name)', width: 18 },
+            { header: 'Case #', width: 9 },
+            { header: 'Model / Part (PL)', width: 22 },
+            { header: 'Mô tả vật tư (PL)', width: 34 },
+            { header: 'SL PL', width: 10 },
+            { header: 'SN (PL)', width: 22 },
+            { header: 'Trạng Thái Box', width: 15 },
+            { header: 'Check Vật Tư', width: 14 },
+            { header: 'SN Thực Tế', width: 22 },
+            { header: 'Vật Tư Ngoài PL', width: 30 },
+            { header: 'Ghi Chú Kiểm Kê', width: 26 },
+            { header: 'Người Check', width: 22 },
+            { header: 'Thời Gian', width: 16 }
+          ];
+          for (let p = 0; p < maxPhotosInCat; p++) {
+            cols.push({ header: `Ảnh ${p + 1}`, width: 18 });
+          }
+          ws.columns = cols;
+          const hdr = ws.getRow(1);
+          hdr.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+          hdr.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+          hdr.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+          hdr.height = 24;
+          ws.views = [{ state: 'frozen', ySplit: 1 }];
+
+          catCases.forEach(c => {
+            const key = getCaseKey(c);
+            const meta = getBoxSummaryMeta(c);
+            const stObj = checkState[key] || { status: 'MISSING', note: '' };
+            const statusText = stObj.status === 'OK' ? 'ĐÃ CHECK' : (stObj.status === 'ISSUE' ? 'GHI NHẬN LỖI' : 'CHƯA KIỂM');
+            const partChecks = stObj.partChecks || {};
+            const extraItems = Array.isArray(stObj.extraItems) ? stObj.extraItems : [];
+            const extraSummary = extraItems.map(ex => `${ex.model || 'Vật tư'} (SN: ${ex.sn || '—'}, SL: ${ex.qty || 1}${ex.note ? ', ' + ex.note : ''})`).join('\n');
+            const boxPhotos = photosByBox[key] || [];
+            const items = (c.items && c.items.length > 0) ? c.items : [{ model: '', part_no: '', desc: '', qty: '', uom: '', sn: '' }];
+
+            items.forEach((it, idx) => {
+              const pc = partChecks[idx] || {};
+              const presentTxt = stObj.status === 'MISSING' && pc.present === undefined ? 'CHƯA KIỂM' : (pc.present === false ? 'THIẾU' : 'CÓ');
+              const rowVals = [
+                meta.bbntFile || '',
+                meta.bbntSheet || '',
+                meta.bbntMuc || '',
+                meta.site || meta.station || '',
+                c.box_name || '',
+                c.case_no || '',
+                it.model || it.part_no || '',
+                it.desc || '',
+                `${it.qty || ''} ${it.uom || ''}`.trim(),
+                it.sn || '',
+                statusText,
+                presentTxt,
+                pc.actualSn || '',
+                idx === 0 ? extraSummary : '',
+                idx === 0 ? (stObj.note || '') : '',
+                idx === 0 ? (stObj.checkedBy || '') : '',
+                idx === 0 ? (stObj.checkedAtText || '') : ''
+              ];
+              const row = ws.addRow(rowVals);
+              row.alignment = { vertical: 'top', wrapText: true };
+              if (presentTxt === 'THIẾU') {
+                row.getCell(12).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEE2E2' } };
+                row.getCell(12).font = { bold: true, color: { argb: 'FFB91C1C' } };
+              } else if (presentTxt === 'CÓ') {
+                row.getCell(12).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+                row.getCell(12).font = { bold: true, color: { argb: 'FF15803D' } };
+              }
+              // Nhúng ảnh thật ở dòng đầu tiên của Box
+              if (idx === 0 && boxPhotos.length > 0) {
+                row.height = 75;
+                boxPhotos.forEach((dataUrl, pIdx) => {
+                  try {
+                    const b64 = dataUrl.split(',')[1];
+                    if (!b64) return;
+                    const imgId = wb.addImage({ base64: b64, extension: 'jpeg' });
+                    ws.addImage(imgId, {
+                      tl: { col: 17 + pIdx, row: row.number - 1 },
+                      ext: { width: 110, height: 85 }
+                    });
+                  } catch (imgErr) {
+                    console.warn('Add image error:', imgErr);
+                  }
+                });
+              }
+            });
+
+            // Thêm dòng riêng cho các vật tư ngoài PL (nếu có) để đối soát rõ ràng theo bảng PL
+            extraItems.forEach(ex => {
+              const exRow = ws.addRow([
+                meta.bbntFile || '',
+                meta.bbntSheet || '',
+                '[NGOÀI PL]',
+                meta.site || meta.station || '',
+                c.box_name || '',
+                c.case_no || '',
+                ex.model || 'Vật tư ngoài PL',
+                ex.desc || 'Phát sinh thực tế ngoài PL',
+                ex.qty || 1,
+                ex.sn || '',
+                statusText,
+                'NGOÀI PL (DƯ)',
+                ex.sn || '',
+                ex.note || '',
+                stObj.note || '',
+                stObj.checkedBy || '',
+                stObj.checkedAtText || ''
+              ]);
+              exRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3E8FF' } };
+              exRow.alignment = { vertical: 'top', wrapText: true };
+            });
+          });
+        }
+
+        const buf = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const fileName = `Ket_Qua_Dong_Kiem_PL_BBNT_${dateStr}.xlsx`;
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast('Xuất Excel Thành Công', `Đã tải: ${fileName}`, true);
       } catch (err) {
         console.error('Export Excel error:', err);
         alert('Lỗi xuất file Excel: ' + err.message);
