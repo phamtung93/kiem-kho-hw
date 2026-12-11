@@ -973,23 +973,33 @@
         if (errEl) { errEl.innerText = 'Vui lòng nhập firebaseConfig trước.'; errEl.classList.remove('hidden'); }
         return;
       }
-      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang chuyển sang Google...</span>'; }
+      // Cảnh báo nếu đang mở trong In-App Browser (Zalo/FB/Telegram...) vì Google chặn OAuth
+      const ua = navigator.userAgent || '';
+      const isInApp = /FBAN|FBAV|Zalo|Telegram|Line\/|Instagram|MicroMessenger|wv\)/i.test(ua);
+      if (isInApp) {
+        if (errEl) {
+          errEl.innerHTML = 'Trình duyệt trong app (Zalo/FB/Telegram) bị Google chặn đăng nhập. Vui lòng bấm menu góc phải → <b>Mở bằng Safari / Chrome</b>.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang xác thực Google...</span>'; }
       try {
         const provider = new firebase.auth.GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
-        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-        if (isMobile) {
-          // Mobile/iOS: Redirect cùng 1 tab (tránh kẹt tab popup phải tự tắt)
-          await fbAuth.signInWithRedirect(provider);
-          return;
-        }
         try {
+          // Dùng signInWithPopup cho cả Desktop và iOS Safari (tránh lỗi Safari ITP chặn signInWithRedirect cross-domain)
           const cred = await fbAuth.signInWithPopup(provider);
           await onFirebaseSignedIn(cred.user);
         } catch (popErr) {
-          if (popErr && (popErr.code === 'auth/popup-blocked' || popErr.code === 'auth/operation-not-supported-in-this-environment')) {
+          const code = popErr && popErr.code ? popErr.code : '';
+          if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
             await fbAuth.signInWithRedirect(provider);
             return;
+          }
+          if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+            throw new Error('Bạn đã đóng cửa sổ đăng nhập Google. Vui lòng thử lại (nếu Safari hỏi "Cho phép cửa sổ bật lên", hãy chọn Cho phép).');
           }
           throw popErr;
         }
