@@ -286,7 +286,7 @@
   </main>
 
   <!-- CAMERA SCANNER MODAL -->
-  <div id="scannerModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-3 hidden no-print">
+  <div id="scannerModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[90] flex items-center justify-center p-3 hidden no-print">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[92vh]">
       <!-- Modal Header -->
       <div class="p-3 bg-slate-800 text-white flex items-center justify-between border-b border-slate-700">
@@ -546,22 +546,22 @@
   </div>
 
   <!-- Detail Modal -->
-  <div id="itemModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden no-print">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="p-3.5 bg-slate-900 text-white flex items-center justify-between">
-        <div>
-          <h3 class="font-bold text-sm sm:text-base" id="modalTitle">Chi Tiết Kiện Hàng</h3>
-          <p class="text-[11px] text-slate-300" id="modalSubtitle">Danh mục vật tư chi tiết bên trong</p>
+  <div id="itemModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden no-print">
+    <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-2xl w-full max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 class="font-bold text-sm sm:text-base truncate" id="modalTitle">Chi Tiết Kiện Hàng</h3>
+          <p class="text-xs text-slate-300 truncate" id="modalSubtitle">Danh mục vật tư chi tiết bên trong</p>
         </div>
-        <button onclick="closeModal()" class="text-slate-400 hover:text-white p-1 rounded-lg">
-          <i class="fa-solid fa-xmark text-lg"></i>
+        <button onclick="closeModal()" class="text-slate-300 hover:text-white w-9 h-9 flex items-center justify-center rounded-lg shrink-0">
+          <i class="fa-solid fa-xmark text-xl"></i>
         </button>
       </div>
-      <div class="p-3 sm:p-4 overflow-y-auto space-y-2.5 flex-1 text-xs" id="modalContent">
+      <div class="p-3 sm:p-4 overflow-y-auto space-y-3 flex-1 text-xs sm:text-sm" id="modalContent">
       </div>
-      <div class="p-2.5 sm:p-3 bg-slate-100 border-t flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5" id="modalActionButtons"></div>
-        <button onclick="closeModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold ml-auto">Đóng</button>
+      <div class="p-3 bg-slate-100 border-t flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 flex-1" id="modalActionButtons"></div>
+        <button onclick="closeModal()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold ml-auto">Đóng</button>
       </div>
     </div>
   </div>
@@ -2187,6 +2187,7 @@ function init() {
     }
 
     function closeScannerModal() {
+      scannerTargetCallback = null;
       const modal = document.getElementById('scannerModal');
       modal.classList.add('hidden');
       if (nativeScanInterval) {
@@ -2554,22 +2555,36 @@ function init() {
             ` : '')}
           </div>
 
-          <!-- Action Buttons gọn 1 hàng -->
-          <div class="flex gap-1.5 self-end sm:self-center shrink-0 w-full sm:w-auto pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-            <button onclick="showModal('${key}')" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold transition flex items-center justify-center gap-1" title="Xem chi tiết món & SN">
-              <i class="fa-solid fa-eye text-[10px]"></i><span>Chi tiết (${c.items.length})</span>
-            </button>
-            <button ${st === 'OK' ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`} class="flex-1 sm:flex-none px-3 py-1.5 ${st === 'OK' ? 'bg-emerald-600 text-white cursor-default' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm active:scale-95'} rounded-lg text-xs font-bold transition flex items-center justify-center gap-1">
-              <i class="fa-solid fa-check"></i> ${st === 'OK' ? 'Đã check ✓' : 'Đã check'}
-            </button>
-            <button onclick="requestStatusChange('${key}', 'ISSUE')" class="px-2.5 py-1.5 ${st === 'ISSUE' ? 'bg-amber-500 text-white' : 'bg-white hover:bg-slate-50 border border-slate-200 text-slate-600'} rounded-lg text-[11px] font-medium transition">
-              Lỗi
-            </button>
-            ${st !== 'MISSING' ? `
-              <button onclick="requestStatusChange('${key}', 'MISSING')" class="px-2 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-[11px] transition" title="Đặt lại Chưa kiểm">
+          <!-- Action Buttons rõ ràng: Kiểm kê / Báo lỗi / Kết quả -->
+          <div class="flex gap-1.5 self-end sm:self-center shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+            ${st === 'MISSING' ? `
+              <button onclick="openBoxForCheck('${key}', 'OK', this)" class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-sm active:scale-95 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-clipboard-check"></i><span>Kiểm kê (${c.items.length})</span>
+              </button>
+              <button onclick="openBoxForCheck('${key}', 'ISSUE', this)" class="min-h-[38px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1">
+                <i class="fa-solid fa-triangle-exclamation"></i><span>Báo lỗi</span>
+              </button>
+            ` : (st === 'OK' ? `
+              <button disabled class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-emerald-100 text-emerald-700 border border-emerald-200 opacity-60 cursor-not-allowed rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-check-double"></i><span>Đã check ✓</span>
+              </button>
+              <button onclick="openBoxForCheck('${key}', 'VIEW', this)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-eye"></i><span>Kết quả</span>
+              </button>
+              <button onclick="requestStatusChange('${key}', 'MISSING')" class="min-h-[38px] px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-xs transition" title="Đặt lại Chưa kiểm">
                 <i class="fa-solid fa-rotate-left"></i>
               </button>
-            ` : ''}
+            ` : `
+              <button disabled class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-amber-100 text-amber-800 border border-amber-200 opacity-70 cursor-not-allowed rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-triangle-exclamation"></i><span>Đã báo lỗi</span>
+              </button>
+              <button onclick="openBoxForCheck('${key}', 'VIEW', this)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-eye"></i><span>Kết quả / Sửa</span>
+              </button>
+              <button onclick="requestStatusChange('${key}', 'MISSING')" class="min-h-[38px] px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-xs transition" title="Đặt lại Chưa kiểm">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+            `)}
           </div>
         `;
 
@@ -2871,107 +2886,123 @@ function init() {
       const extraItems = Array.isArray(st.extraItems) ? st.extraItems : [];
       const editable = isBoxEditableByMe(key);
 
-      const tbody = document.getElementById('modalPartsTbody');
-      if (tbody) {
-        let rowsHtml = '';
+      const listEl = document.getElementById('modalPartsList');
+      if (listEl) {
+        let cardsHtml = '';
         c.items.forEach((it, idx) => {
           const cls = classifyDeviceItem(it.desc, it.model);
           const pc = partChecks[idx] || {};
-          const present = pc.present !== false; // mặc định Có (true), bấm Thiếu -> false
+          const present = pc.present !== false;
           const actualSn = pc.actualSn || '';
-          const snHtml = [
-            it.sn ? `<div class="font-mono text-[11px] font-semibold text-indigo-950">${escapeHtml(it.sn)}</div>` : '',
-            it.alt_sn ? `<div class="font-mono text-[10px] text-amber-800">Phụ: ${escapeHtml(it.alt_sn)}</div>` : ''
-          ].filter(Boolean).join('') || '<span class="text-slate-300 text-xs">—</span>';
 
-          rowsHtml += `
-            <tr class="${present ? 'hover:bg-indigo-50/40' : 'bg-rose-50/70'}">
-              <td class="px-2 py-2 text-center text-[11px] font-bold text-slate-500 align-top">${idx + 1}</td>
-              <td class="px-2 py-2 align-top">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="font-black text-slate-900 text-xs font-mono">${escapeHtml(it.model || it.part_no)}</span>
-                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${cls.badgeClass}">${cls.name}</span>
+          cardsHtml += `
+            <div class="rounded-xl border ${present ? 'border-slate-200 bg-white' : 'border-rose-300 bg-rose-50/70'} p-3 space-y-2.5 shadow-sm">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-bold">#${idx + 1}</span>
+                    <span class="font-black text-slate-900 text-sm font-mono break-all">${escapeHtml(it.model || it.part_no)}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${cls.badgeClass}">${cls.name}</span>
+                  </div>
+                  <p class="text-xs text-slate-700 mt-1 leading-relaxed break-words">${escapeHtml(it.desc)}</p>
+                  ${it.part_no ? `<div class="text-[11px] text-slate-500 font-mono mt-0.5 break-all">Part: ${escapeHtml(it.part_no)}</div>` : ''}
                 </div>
-                <div class="text-[11px] text-slate-600 mt-0.5 leading-snug">${escapeHtml(it.desc)}</div>
-                ${it.part_no ? `<div class="text-[10px] text-slate-400 font-mono mt-0.5">Part: ${escapeHtml(it.part_no)}</div>` : ''}
-                <div class="mt-1.5 flex items-center gap-1">
-                  <input type="text" id="partSn_${idx}" value="${escapeHtml(actualSn)}" ${editable ? '' : 'disabled'}
-                         onchange="updatePartActualSn('${key}', ${idx}, this.value)"
-                         placeholder="SN thực tế (nếu khác PL)..."
-                         class="flex-1 min-w-0 px-2 py-1 text-[11px] font-mono bg-white border border-slate-300 rounded focus:outline-none focus:border-indigo-500 disabled:bg-slate-100">
-                  ${editable ? `
-                    <button type="button" onclick="openScannerForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v);} })"
-                            class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[11px]" title="Quét QR/Barcode SN">
-                      <i class="fa-solid fa-qrcode"></i>
-                    </button>
-                    <button type="button" onclick="triggerOcrForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v);} })"
-                            class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded text-[11px]" title="Đọc chữ tem (OCR)">
-                      <i class="fa-solid fa-font"></i>
-                    </button>
-                  ` : ''}
-                </div>
-              </td>
-              <td class="px-2 py-2 align-top break-all">${snHtml}</td>
-              <td class="px-2 py-2 text-right align-top whitespace-nowrap">
-                <span class="inline-block bg-blue-50 border border-blue-200 text-blue-800 font-mono font-black px-2 py-0.5 rounded text-xs mb-1">${it.qty} ${escapeHtml(it.uom)}</span>
-                <div class="flex justify-end gap-1 mt-1">
-                  <button type="button" ${editable ? `onclick="togglePartPresent('${key}', ${idx}, true)"` : 'disabled'}
-                          class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${present ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-500 border-slate-300'}">
-                    Có
+                <span class="shrink-0 bg-blue-50 border border-blue-200 text-blue-800 font-mono font-black px-2.5 py-1 rounded-lg text-xs">${it.qty} ${escapeHtml(it.uom)}</span>
+              </div>
+
+              <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs">
+                <span class="text-slate-500 font-semibold">SN theo PL:</span>
+                <span class="font-mono font-bold text-indigo-950 break-all ml-1">${it.sn ? escapeHtml(it.sn) : '—'}</span>
+                ${it.alt_sn ? `<div class="font-mono text-[11px] text-amber-800 mt-0.5 break-all">SN phụ: ${escapeHtml(it.alt_sn)}</div>` : ''}
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" ${editable ? `onclick="togglePartPresent('${key}', ${idx}, true)"` : 'disabled'}
+                        class="min-h-[40px] rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${present ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-slate-600 border-slate-300'}">
+                  <i class="fa-solid fa-check"></i><span>Có vật tư</span>
+                </button>
+                <button type="button" ${editable ? `onclick="togglePartPresent('${key}', ${idx}, false)"` : 'disabled'}
+                        class="min-h-[40px] rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 ${!present ? 'bg-rose-600 text-white border-rose-600 shadow-sm' : 'bg-white text-slate-600 border-slate-300'}">
+                  <i class="fa-solid fa-xmark"></i><span>Thiếu / Sai</span>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <input type="text" id="partSn_${idx}" value="${escapeHtml(actualSn)}" ${editable ? '' : 'disabled'}
+                       onchange="updatePartActualSn('${key}', ${idx}, this.value)"
+                       placeholder="SN thực tế (nếu khác PL)..."
+                       class="flex-1 min-w-0 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100">
+                ${editable ? `
+                  <button type="button" onclick="openScannerForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v);} })"
+                          class="w-11 h-10 shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm flex items-center justify-center shadow-sm active:scale-95" title="Quét QR/Barcode SN">
+                    <i class="fa-solid fa-qrcode"></i>
                   </button>
-                  <button type="button" ${editable ? `onclick="togglePartPresent('${key}', ${idx}, false)"` : 'disabled'}
-                          class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${!present ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-500 border-slate-300'}">
-                    Thiếu
+                  <button type="button" onclick="triggerOcrForField(v => { const el=document.getElementById('partSn_${idx}'); if(el){el.value=v; updatePartActualSn('${key}', ${idx}, v);} })"
+                          class="w-11 h-10 shrink-0 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm flex items-center justify-center shadow-sm active:scale-95" title="Đọc chữ tem (OCR)">
+                    <i class="fa-solid fa-font"></i>
                   </button>
-                </div>
-              </td>
-            </tr>
+                ` : ''}
+              </div>
+            </div>
           `;
         });
-        tbody.innerHTML = rowsHtml;
+        listEl.innerHTML = cardsHtml;
       }
 
       const extraWrap = document.getElementById('modalExtraItemsWrap');
       if (extraWrap) {
         if (extraItems.length === 0) {
-          extraWrap.innerHTML = '<div class="text-[11px] text-slate-400 italic py-1.5">Không có vật tư phát sinh ngoài PL</div>';
+          extraWrap.innerHTML = '<div class="text-xs text-slate-400 italic py-1.5">Không có vật tư phát sinh ngoài PL</div>';
         } else {
           extraWrap.innerHTML = extraItems.map((ex, i) => `
-            <div class="p-2 bg-purple-50/60 border border-purple-200 rounded-lg space-y-1.5">
-              <div class="flex items-center gap-1.5">
+            <div class="p-3 bg-purple-50/70 border border-purple-200 rounded-xl space-y-2">
+              <div class="flex items-center gap-2">
                 <input type="text" value="${escapeHtml(ex.model || '')}" ${editable ? '' : 'disabled'}
                        onchange="updateExtraItem('${key}', ${i}, 'model', this.value)"
-                       placeholder="Model / Tên vật tư..." class="flex-1 px-2 py-1 text-[11px] font-semibold bg-white border border-purple-200 rounded">
+                       placeholder="Model / Tên vật tư..." class="flex-1 min-w-0 min-h-[40px] px-3 py-1.5 text-xs sm:text-sm font-semibold bg-white border border-purple-200 rounded-xl">
                 <input type="number" min="1" value="${ex.qty || 1}" ${editable ? '' : 'disabled'}
                        onchange="updateExtraItem('${key}', ${i}, 'qty', this.value)"
-                       class="w-14 px-2 py-1 text-[11px] font-mono bg-white border border-purple-200 rounded text-center" title="SL">
-                ${editable ? `<button type="button" onclick="removeExtraItem('${key}', ${i})" class="text-rose-500 hover:text-rose-700 px-1"><i class="fa-solid fa-trash text-xs"></i></button>` : ''}
+                       class="w-16 min-h-[40px] px-2 py-1.5 text-xs sm:text-sm font-mono bg-white border border-purple-200 rounded-xl text-center" title="SL">
+                ${editable ? `<button type="button" onclick="removeExtraItem('${key}', ${i})" class="w-10 h-10 shrink-0 text-rose-600 hover:bg-rose-100 rounded-xl flex items-center justify-center"><i class="fa-solid fa-trash text-sm"></i></button>` : ''}
               </div>
-              <div class="flex items-center gap-1">
+              <div class="flex items-center gap-1.5">
                 <input type="text" id="extraSn_${i}" value="${escapeHtml(ex.sn || '')}" ${editable ? '' : 'disabled'}
                        onchange="updateExtraItem('${key}', ${i}, 'sn', this.value)"
-                       placeholder="Serial Number (SN)..." class="flex-1 px-2 py-1 text-[11px] font-mono bg-white border border-purple-200 rounded">
+                       placeholder="Serial Number (SN)..." class="flex-1 min-w-0 min-h-[40px] px-3 py-1.5 text-xs sm:text-sm font-mono bg-white border border-purple-200 rounded-xl">
                 ${editable ? `
                   <button type="button" onclick="openScannerForField(v => { const el=document.getElementById('extraSn_${i}'); if(el){el.value=v; updateExtraItem('${key}', ${i}, 'sn', v);} })"
-                          class="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[11px]" title="Quét QR/Barcode">
+                          class="w-11 h-10 shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm flex items-center justify-center shadow-sm" title="Quét QR/Barcode">
                     <i class="fa-solid fa-qrcode"></i>
                   </button>
                   <button type="button" onclick="triggerOcrForField(v => { const el=document.getElementById('extraSn_${i}'); if(el){el.value=v; updateExtraItem('${key}', ${i}, 'sn', v);} })"
-                          class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded text-[11px]" title="OCR tem chữ">
+                          class="w-11 h-10 shrink-0 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-sm flex items-center justify-center shadow-sm" title="OCR tem chữ">
                     <i class="fa-solid fa-font"></i>
                   </button>
                 ` : ''}
               </div>
               <input type="text" value="${escapeHtml(ex.note || '')}" ${editable ? '' : 'disabled'}
                      onchange="updateExtraItem('${key}', ${i}, 'note', this.value)"
-                     placeholder="Ghi chú (dư ngoài PL, tình trạng...)" class="w-full px-2 py-1 text-[11px] bg-white border border-purple-200 rounded">
+                     placeholder="Ghi chú (dư ngoài PL, tình trạng...)" class="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-purple-200 rounded-xl">
             </div>
           `).join('');
         }
       }
     }
 
-    async function showModal(key) {
+    function openBoxForCheck(key, mode = 'OK', btnEl = null) {
+      if (btnEl) {
+        const origHtml = btnEl.innerHTML;
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang mở...</span>';
+        setTimeout(() => {
+          btnEl.disabled = false;
+          btnEl.innerHTML = origHtml;
+        }, 400);
+      }
+      showModal(key, mode);
+    }
+
+    function showModal(key, mode = 'VIEW') {
       const c = RAW_CASES.find(x => getCaseKey(x) === key);
       if (!c) return;
 
@@ -2981,78 +3012,67 @@ function init() {
       currentOpenModalKey = key;
       if (editLockHeartbeatTimer) clearInterval(editLockHeartbeatTimer);
 
-      // Chiếm quyền edit live mutex nếu chưa bị ai khóa
-      if (currentUserRole !== 'viewer') {
-        await acquireEditLock(key);
-        editLockHeartbeatTimer = setInterval(() => {
-          if (currentOpenModalKey === key && isBoxEditableByMe(key)) {
-            acquireEditLock(key);
-          }
-        }, 60000);
-      }
-
       const meta = getBoxSummaryMeta(c);
       const modalSt = (checkState[key] && checkState[key].status) || 'MISSING';
       const editable = isBoxEditableByMe(key);
       document.getElementById('modalTitle').innerText = `BOX ${c.box_name || 'N/A'} (CASE #${c.case_no})`;
       document.getElementById('modalSubtitle').innerText = `${meta.station} • ${meta.sysLabel} (${meta.dotLabel})`;
 
-      let html = `
-        <div id="modalLockBanner" class="hidden"></div>
+      const issueHintBanner = mode === 'ISSUE' ? `
+        <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-2">
+          <i class="fa-solid fa-triangle-exclamation text-amber-600 shrink-0"></i>
+          <span>Chọn các vật tư <b>Thiếu / Sai</b> bên dưới, chụp ảnh hiện trạng (nếu có) rồi bấm <b>Lưu Báo lỗi</b> ở cuối hộp thoại.</span>
+        </div>
+      ` : '';
 
-        <!-- Thanh thao tác nhanh trong Popup -->
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 p-2 bg-slate-50 border border-slate-200 rounded-xl">
+      let html = `
+        <div id="modalLockBanner" class="p-2 rounded-xl bg-slate-100 text-slate-600 text-xs flex items-center gap-2">
+          <i class="fa-solid fa-spinner fa-spin text-blue-600"></i>
+          <span>Đang đồng bộ khóa lượt thao tác...</span>
+        </div>
+        ${issueHintBanner}
+
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
           <div class="text-xs font-bold ${modalSt === 'OK' ? 'text-emerald-700' : (modalSt === 'ISSUE' ? 'text-amber-700' : 'text-slate-600')}">
             ${modalSt === 'OK' ? '<i class="fa-solid fa-circle-check mr-1"></i>Đã kiểm tra xong' : (modalSt === 'ISSUE' ? '<i class="fa-solid fa-triangle-exclamation mr-1"></i>Đang ghi nhận lỗi' : '<i class="fa-regular fa-clock mr-1"></i>Chưa kiểm tra')}
           </div>
-          <div class="flex items-center gap-1.5">
-            <button ${(modalSt === 'OK' || !editable) ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`}
-                    class="px-3 py-1.5 ${modalSt === 'OK' ? 'bg-emerald-600 text-white cursor-default' : (!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm')} rounded-lg text-xs font-bold transition flex items-center gap-1">
-              <i class="fa-solid fa-check"></i><span>${modalSt === 'OK' ? 'Đã check ✓' : 'Xác nhận Đã check'}</span>
+          ${(modalSt !== 'MISSING' && editable) ? `
+            <button onclick="requestStatusChange('${key}', 'MISSING')"
+                    class="px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-300 text-slate-600 hover:text-rose-600 rounded-lg text-xs font-semibold transition">
+              <i class="fa-solid fa-rotate-left mr-1"></i>Đặt lại Chưa kiểm
             </button>
-            <button ${!editable ? 'disabled' : `onclick="requestStatusChange('${key}', 'ISSUE')"`}
-                    class="px-2.5 py-1.5 ${modalSt === 'ISSUE' ? 'bg-amber-500 text-white' : (!editable ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-white hover:bg-slate-100 border border-slate-300 text-slate-700')} rounded-lg text-xs font-semibold transition">
-              Báo lỗi
-            </button>
-            ${(modalSt !== 'MISSING' && editable) ? `
-              <button onclick="requestStatusChange('${key}', 'MISSING')"
-                      class="px-2 py-1.5 bg-white hover:bg-rose-50 border border-slate-300 text-slate-500 hover:text-rose-600 rounded-lg text-xs transition" title="Đặt lại Chưa kiểm">
-                <i class="fa-solid fa-rotate-left"></i>
-              </button>
-            ` : ''}
-          </div>
+          ` : ''}
         </div>
-        <!-- 4 ô thông tin cốt lõi khi quét Box Name -->
-        <div class="grid grid-cols-2 gap-2 mb-2.5">
-          <div class="bg-blue-50 border border-blue-200 rounded-lg p-2">
-            <div class="text-[10px] text-blue-700 font-semibold uppercase">Trung tâm nhận</div>
-            <div class="text-xs font-black text-blue-950 mt-0.5">${meta.station}</div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5">
+            <div class="text-[11px] text-blue-700 font-semibold uppercase">Trung tâm nhận</div>
+            <div class="text-xs sm:text-sm font-black text-blue-950 mt-0.5 break-words">${meta.station}</div>
           </div>
-          <div class="bg-indigo-50 border border-indigo-200 rounded-lg p-2">
-            <div class="text-[10px] text-indigo-700 font-semibold uppercase">Hệ thống / Đợt</div>
-            <div class="text-xs font-black text-indigo-950 mt-0.5">${meta.sysLabel} • ${meta.dotLabel}</div>
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-2.5">
+            <div class="text-[11px] text-indigo-700 font-semibold uppercase">Hệ thống / Đợt</div>
+            <div class="text-xs sm:text-sm font-black text-indigo-950 mt-0.5">${meta.sysLabel} • ${meta.dotLabel}</div>
           </div>
-          <div class="bg-amber-100 border border-amber-300 rounded-lg p-2">
-            <div class="text-[10px] text-amber-800 font-semibold uppercase">Ký hiệu ghi vỏ thùng</div>
-            <div class="text-xs sm:text-sm font-mono font-black text-amber-950 mt-0.5">${meta.labelCode}</div>
+          <div class="bg-amber-100 border border-amber-300 rounded-xl p-2.5">
+            <div class="text-[11px] text-amber-800 font-semibold uppercase">Ký hiệu ghi vỏ thùng</div>
+            <div class="text-xs sm:text-sm font-mono font-black text-amber-950 mt-0.5 break-all">${meta.labelCode}</div>
           </div>
-          <div class="bg-slate-100 border border-slate-200 rounded-lg p-2">
-            <div class="text-[10px] text-slate-600 font-semibold uppercase">Chuyển về Site</div>
-            <div class="text-xs font-bold text-slate-900 mt-0.5 break-words">${meta.site}</div>
+          <div class="bg-slate-100 border border-slate-200 rounded-xl p-2.5">
+            <div class="text-[11px] text-slate-600 font-semibold uppercase">Chuyển về Site</div>
+            <div class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5 break-words">${meta.site}</div>
           </div>
         </div>
 
-        <!-- Đối chiếu giấy in PL BBNT -->
-        <div class="p-2.5 rounded-lg border ${meta.annexCls} mb-3 text-xs">
-          <div class="font-bold flex items-center gap-1.5">
-            <i class="fa-solid ${meta.annexIcon}"></i>
+        <div class="p-2.5 rounded-xl border ${meta.annexCls} text-xs">
+          <div class="font-bold flex items-center gap-1.5 break-words">
+            <i class="fa-solid ${meta.annexIcon} shrink-0"></i>
             <span>Dò giấy in: ${meta.bbntFile}</span>
           </div>
-          <p class="text-[11px] mt-1 font-semibold text-slate-800">Sheet: ${meta.bbntSheet}${meta.bbntMuc ? ' · ' + meta.bbntMuc : ''}</p>
+          <p class="text-xs mt-1 font-semibold text-slate-800 break-words">Sheet: ${meta.bbntSheet}${meta.bbntMuc ? ' · ' + meta.bbntMuc : ''}</p>
           ${(c.bbnt_refs && c.bbnt_refs.length > 0) ? `
             <div class="mt-2 pt-1.5 border-t border-black/10 space-y-1 max-h-36 overflow-y-auto">
               ${c.bbnt_refs.map(r => `
-                <div class="text-[11px] flex flex-wrap items-center gap-x-1.5">
+                <div class="text-xs flex flex-wrap items-center gap-x-1.5">
                   <span class="font-mono font-bold text-slate-900">${r.part ? 'Phần ' + (r.part === 'DWDM' ? 'A (DWDM)' : 'B (IP)') + ' · ' : ''}Mục ${r.tt || '—'}</span>
                   <span class="text-slate-600">(${r.rows})</span>
                   ${c.bbnt_refs.length > 1 ? `<span class="text-slate-500">· ${r.site}</span>` : ''}
@@ -3062,83 +3082,81 @@ function init() {
           ` : ''}
         </div>
 
-        <!-- Khối A: Bảng hàng bên trong Box theo PL -->
-        <div class="flex items-center justify-between mb-1.5">
-          <p class="font-bold text-slate-800 text-[11px] uppercase tracking-wider">
-            Khối A · Vật tư theo PL (${c.items.length} mục):
+        <div class="flex items-center justify-between pt-1">
+          <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">
+            Khối A · Vật tư theo PL (${c.items.length} mục)
           </p>
-          <span class="text-[10px] text-slate-500">Gạt Có/Thiếu &amp; quét QR/OCR SN</span>
         </div>
-        <div class="overflow-x-auto rounded-lg border border-slate-300 mb-3">
-          <table class="w-full text-left border-collapse">
-            <thead class="bg-slate-800 text-white text-[10px] uppercase">
-              <tr>
-                <th class="px-2 py-1.5 text-center w-8">#</th>
-                <th class="px-2 py-1.5">Model / Thiết bị / SN thực tế</th>
-                <th class="px-2 py-1.5">SN (PL)</th>
-                <th class="px-2 py-1.5 text-right w-24">SL &amp; Check</th>
-              </tr>
-            </thead>
-            <tbody id="modalPartsTbody" class="bg-white divide-y divide-slate-200"></tbody>
-          </table>
-        </div>
+        <div id="modalPartsList" class="space-y-2.5"></div>
 
-        <!-- Khối B: Vật tư thực tế ngoài PL (Dư / Phát sinh) -->
-        <div class="mb-3 p-2.5 rounded-xl border border-purple-200 bg-purple-50/30">
-          <div class="flex items-center justify-between mb-2">
-            <p class="font-bold text-purple-900 text-[11px] uppercase tracking-wider">
-              Khối B · Vật tư thực tế ngoài PL (Dư / Phát sinh)
+        <div class="p-3 rounded-xl border border-purple-200 bg-purple-50/30">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <p class="font-bold text-purple-900 text-xs uppercase tracking-wider">
+              Khối B · Vật tư ngoài PL (Dư / Phát sinh)
             </p>
             ${editable ? `
-              <button type="button" onclick="addExtraItem('${key}')" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[11px] font-bold">
-                <i class="fa-solid fa-plus mr-1"></i>Thêm vật tư
+              <button type="button" onclick="addExtraItem('${key}')" class="min-h-[36px] px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shrink-0">
+                <i class="fa-solid fa-plus mr-1"></i>Thêm
               </button>
             ` : ''}
           </div>
-          <div id="modalExtraItemsWrap" class="space-y-2"></div>
+          <div id="modalExtraItemsWrap" class="space-y-2.5"></div>
         </div>
 
-        <!-- Khối C: Hình ảnh kiểm kê (< 20 bức) -->
-        <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <p class="font-bold text-slate-800 text-[11px] uppercase tracking-wider">
-              Khối C · Ảnh chụp thực tế (<span id="boxPhotosCount">0/20</span>)
+        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">
+              Khối C · Ảnh chụp (<span id="boxPhotosCount">0/20</span>)
             </p>
             ${editable ? `
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="triggerBoxPhotoUpload('${key}', true)" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold">
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="triggerBoxPhotoUpload('${key}', true)" class="min-h-[38px] px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold">
                   <i class="fa-solid fa-camera mr-1"></i>Chụp ảnh
                 </button>
-                <button type="button" onclick="triggerBoxPhotoUpload('${key}', false)" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg text-[11px] font-semibold">
+                <button type="button" onclick="triggerBoxPhotoUpload('${key}', false)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold">
                   <i class="fa-solid fa-images mr-1"></i>Thư viện
                 </button>
               </div>
             ` : ''}
           </div>
-          <div id="boxPhotosGrid" class="grid grid-cols-4 sm:grid-cols-6 gap-2">
-            <div class="col-span-full text-[11px] text-slate-400 text-center py-2"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang tải ảnh...</div>
+          <div id="boxPhotosGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+            <div class="col-span-full text-xs text-slate-500 text-center py-2"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang tải ảnh...</div>
           </div>
         </div>
       `;
       document.getElementById('modalContent').innerHTML = html;
-      updateModalLockBanner(key);
       renderModalPartsAndExtras(key);
-      loadBoxPhotos(key);
 
       const curSt = checkState[key] ? checkState[key].status : 'MISSING';
       const actionWrap = document.getElementById('modalActionButtons');
       if (actionWrap) {
         actionWrap.innerHTML = `
-          <button ${(curSt === 'OK' || !editable) ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`} class="px-3 py-1.5 ${curSt === 'OK' ? 'bg-emerald-600 text-white opacity-90 cursor-default' : (!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95')} rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-sm">
-            <i class="fa-solid fa-check"></i> ${curSt === 'OK' ? 'Đã check ✓' : 'Đã check'}
+          <button ${(curSt === 'OK' || !editable) ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`} class="min-h-[40px] px-3.5 py-2 ${curSt === 'OK' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 opacity-60 cursor-not-allowed' : (!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95')} rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-check"></i> ${curSt === 'OK' ? 'Đã check ✓' : 'Hoàn tất Đã check'}
           </button>
-          <button ${!editable ? 'disabled' : `onclick="requestStatusChange('${key}', 'ISSUE')"`} class="px-3 py-1.5 ${!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-600 text-white active:scale-95'} rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-sm">
-            <i class="fa-solid fa-triangle-exclamation"></i> Ghi nhận lỗi
+          <button ${!editable ? 'disabled' : `onclick="requestStatusChange('${key}', 'ISSUE')"`} class="min-h-[40px] px-3.5 py-2 ${curSt === 'ISSUE' ? 'bg-amber-100 text-amber-800 border border-amber-200 opacity-75' : (!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-600 text-white active:scale-95')} rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-triangle-exclamation"></i> ${curSt === 'ISSUE' ? 'Cập nhật Lỗi' : 'Lưu Báo lỗi'}
           </button>
         `;
       }
 
       document.getElementById('itemModal').classList.remove('hidden');
+
+      loadBoxPhotos(key);
+      if (currentUserRole !== 'viewer') {
+        acquireEditLock(key).then(() => {
+          if (currentOpenModalKey !== key) return;
+          updateModalLockBanner(key);
+          renderModalPartsAndExtras(key);
+        });
+        editLockHeartbeatTimer = setInterval(() => {
+          if (currentOpenModalKey === key && isBoxEditableByMe(key)) {
+            acquireEditLock(key);
+          }
+        }, 60000);
+      } else {
+        updateModalLockBanner(key);
+      }
     }
 
     function closeModal() {
