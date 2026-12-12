@@ -55,6 +55,47 @@
     #reader__shaded_region {
       display: none !important;
     }
+
+    /* Tactile button feedback (Desktop & iOS/Android touch) */
+    button, [role="button"], .btn-tactile {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.12s ease, filter 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    button:active:not(:disabled), [role="button"]:active:not(:disabled), .btn-tactile:active:not(:disabled) {
+      transform: scale(0.95);
+      filter: brightness(0.92);
+    }
+    button:disabled {
+      cursor: not-allowed;
+    }
+
+    /* Sticky control bar pinned effect */
+    #stickyControlBar {
+      transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+    }
+    #stickyControlBar.is-stuck {
+      background-color: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-color: #93c5fd;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.14), 0 4px 10px -4px rgba(59, 130, 246, 0.15);
+    }
+    #stickyControlBar.is-stuck .sticky-compact-pad {
+      padding-top: 0.45rem;
+      padding-bottom: 0.45rem;
+    }
+
+    /* Global top progress bar */
+    @keyframes progressIndeterminate {
+      0% { transform: translateX(-100%) scaleX(0.35); }
+      50% { transform: translateX(30%) scaleX(0.6); }
+      100% { transform: translateX(120%) scaleX(0.35); }
+    }
+    .progress-bar-indeterminate {
+      animation: progressIndeterminate 1.2s infinite ease-in-out;
+      transform-origin: left center;
+    }
   </style>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 
@@ -63,7 +104,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans select-none">
+<body ontouchstart="" class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans select-none">
 
   <!-- Auth Gate Overlay (Firebase Email + Password) -->
   <div id="authGateOverlay" class="fixed inset-0 bg-slate-950/95 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 no-print">
@@ -170,6 +211,19 @@
     </div>
   </header>
 
+  <!-- Thanh tiến trình toàn cục & Pill trạng thái đang xử lý -->
+  <div id="globalProgressWrap" class="fixed top-[45px] inset-x-0 z-40 hidden pointer-events-none no-print">
+    <div class="h-1 w-full bg-blue-100 overflow-hidden">
+      <div class="h-full w-full bg-blue-600 progress-bar-indeterminate"></div>
+    </div>
+    <div class="max-w-7xl mx-auto px-3 flex justify-end mt-1">
+      <span id="globalBusyText" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 text-white text-[11px] font-bold shadow-lg border border-slate-700">
+        <i class="fa-solid fa-spinner fa-spin text-blue-400"></i>
+        <span>Đang xử lý...</span>
+      </span>
+    </div>
+  </div>
+
   <!-- Notification Toast -->
   <div id="toastNotification" class="fixed top-14 right-3 left-3 sm:left-auto sm:w-96 z-50 transform transition-all duration-300 translate-y-[-120px] opacity-0 pointer-events-none no-print">
     <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-slate-700" id="toastBox">
@@ -186,10 +240,13 @@
   <!-- Main Content -->
   <main class="max-w-7xl mx-auto px-2.5 py-2.5 sm:px-5 flex-1 w-full no-print space-y-2.5">
 
-    <!-- 1 Card điều khiển duy nhất: 1 màu nhấn chính (Blue) + nền trung tính -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200">
-      <!-- Phần 1: Ô tìm kiếm + Nút Quét Live (điểm nhấn duy nhất ở phần trên) -->
-      <div class="p-2.5 flex gap-2">
+    <!-- Sentinel để nhận biết khi thanh điều khiển bắt đầu dính (sticky) -->
+    <div id="stickySentinel" class="h-px w-full -mb-2.5 pointer-events-none"></div>
+
+    <!-- Thanh Quét Live + Tìm kiếm + Lọc Trạm/Trạng thái: tự động dính gọn dưới Header khi cuộn -->
+    <div id="stickyControlBar" class="sticky top-[46px] z-20 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200">
+      <!-- Phần 1: Ô tìm kiếm + Nút Quét Live -->
+      <div class="p-2.5 sticky-compact-pad flex gap-2">
         <div class="relative flex-1">
           <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
           <input type="text" id="searchInput" oninput="renderCases()"
@@ -201,66 +258,19 @@
         </div>
 
         <button type="button" onclick="openScannerModal()"
-                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95 shrink-0"
+                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm shrink-0"
                 title="Bật camera Quét Live">
           <i class="fa-solid fa-barcode"></i>
           <span>Quét Live</span>
         </button>
       </div>
 
-      <!-- Phần 2 (Line chia): Tiến độ kiểm kê & Lọc Lô (rõ nhãn, có màu dịu dễ hiểu) -->
-      <div class="px-2.5 py-2 space-y-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="grid grid-cols-4 gap-1.5 flex-1 min-w-[260px]">
-            <div class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-center">
-              <div class="text-[10px] text-slate-500 font-medium">Tổng kiện</div>
-              <div class="text-sm font-black font-mono text-slate-800" id="statTotal">564</div>
-            </div>
-            <div class="bg-emerald-50/70 border border-emerald-200 rounded-lg px-2 py-1 text-center">
-              <div class="text-[10px] text-emerald-700 font-medium">Đã check</div>
-              <div class="text-sm font-black font-mono text-emerald-700"><span id="statChecked">0</span> <span class="text-[10px] font-semibold" id="statCheckedPct">0%</span></div>
-            </div>
-            <div class="bg-amber-50/70 border border-amber-200 rounded-lg px-2 py-1 text-center">
-              <div class="text-[10px] text-amber-700 font-medium">Lỗi / Thiếu</div>
-              <div class="text-sm font-black font-mono text-amber-700" id="statIssue">0</div>
-            </div>
-            <div class="bg-rose-50/70 border border-rose-200 rounded-lg px-2 py-1 text-center">
-              <div class="text-[10px] text-rose-700 font-medium">Chưa kiểm</div>
-              <div class="text-sm font-black font-mono text-rose-700" id="statMissing">564</div>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-[11px] font-semibold text-slate-500">Lọc lô:</span>
-            <button onclick="setFilterCategory('IP')" id="btnCatIP" class="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[11px] font-bold text-blue-800 flex items-center gap-1 transition">
-              <span>IP</span>
-              <span class="font-mono" id="badgeIP">0/141</span>
-              <span class="hidden"><span id="barIP" style="width:0%"></span></span>
-            </button>
-            <button onclick="setFilterCategory('POWER')" id="btnCatPower" class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-800 flex items-center gap-1 transition">
-              <span>Power</span>
-              <span class="font-mono" id="badgePower">0/360</span>
-              <span class="hidden"><span id="barPower" style="width:0%"></span></span>
-            </button>
-            <button onclick="setFilterCategory('WDM')" id="btnCatWDM" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-bold text-indigo-800 flex items-center gap-1 transition">
-              <span>WDM</span>
-              <span class="font-mono" id="badgeWDM">0/63</span>
-              <span class="hidden"><span id="barWDM" style="width:0%"></span></span>
-            </button>
-            <button onclick="toggleAllCategory()" id="btnViewAllCats" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold transition">
-              Tất cả (564)
-            </button>
-            <span id="activeFilterBadge" class="hidden"></span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Phần 3 (Line chia): Lọc theo Trạm / Trạng thái (Custom Dropdown gọn đẹp) -->
-      <div class="px-2.5 py-1.5 flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-slate-50/50 rounded-b-xl">
-        <div class="relative flex-1 min-w-[160px]" id="siteDropdownWrap">
+      <!-- Phần 2: Lọc theo Trạm / Trạng thái (luôn cố định cùng thanh quét khi cuộn) -->
+      <div class="px-2.5 py-1.5 flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-slate-50/70 rounded-b-xl">
+        <div class="relative flex-1 min-w-[150px]" id="siteDropdownWrap">
           <input type="hidden" id="siteFilter" value="ALL">
-          <button id="siteFilterBtn" type="button" onclick="toggleCustomDropdown('siteFilterMenu', event)" class="w-full px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center justify-between gap-1.5 transition">
-            <span id="siteFilterLabel" class="truncate">Tất cả Trạm / Site (587)</span>
+          <button id="siteFilterBtn" type="button" onclick="toggleCustomDropdown('siteFilterMenu', event)" class="w-full px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center justify-between gap-1.5">
+            <span id="siteFilterLabel" class="truncate">Tất cả Trạm / Site</span>
             <i id="siteFilterChevron" class="fa-solid fa-chevron-down text-[9px] text-slate-400 shrink-0"></i>
           </button>
           <div id="siteFilterMenu" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-72 overflow-y-auto z-40 py-1 text-[11px]">
@@ -270,7 +280,7 @@
 
         <div class="relative shrink-0" id="statusDropdownWrap">
           <input type="hidden" id="statusFilter" value="ALL">
-          <button id="statusFilterBtn" type="button" onclick="toggleCustomDropdown('statusFilterMenu', event)" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center gap-2 transition">
+          <button id="statusFilterBtn" type="button" onclick="toggleCustomDropdown('statusFilterMenu', event)" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center gap-2">
             <span id="statusFilterLabel">Mọi trạng thái</span>
             <i id="statusFilterChevron" class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
           </button>
@@ -283,9 +293,59 @@
         </div>
 
         <span id="filteredCountBadge" class="text-[11px] font-mono font-bold text-blue-700 px-1.5"></span>
-        <button id="btnResetFilters" onclick="resetAllFilters()" title="Xóa toàn bộ bộ lọc" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-medium transition shrink-0">
+        <button id="btnResetFilters" onclick="resetAllFilters()" title="Xóa toàn bộ bộ lọc" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-medium shrink-0">
           <i class="fa-solid fa-filter-circle-xmark mr-1"></i>Xóa lọc
         </button>
+        <button id="btnScrollTopQuick" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Cuộn lên đầu" class="hidden px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-md text-[11px] font-bold shrink-0">
+          <i class="fa-solid fa-arrow-up"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Card Tiến độ kiểm kê & Lọc Lô (cuộn tự nhiên theo trang) -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-2.5 py-2 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="grid grid-cols-4 gap-1.5 flex-1 min-w-[260px]">
+          <div class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-center">
+            <div class="text-[10px] text-slate-500 font-medium">Tổng kiện</div>
+            <div class="text-sm font-black font-mono text-slate-800" id="statTotal">0</div>
+          </div>
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-lg px-2 py-1 text-center">
+            <div class="text-[10px] text-emerald-700 font-medium">Đã check</div>
+            <div class="text-sm font-black font-mono text-emerald-700"><span id="statChecked">0</span> <span class="text-[10px] font-semibold" id="statCheckedPct">0%</span></div>
+          </div>
+          <div class="bg-amber-50/70 border border-amber-200 rounded-lg px-2 py-1 text-center">
+            <div class="text-[10px] text-amber-700 font-medium">Lỗi / Thiếu</div>
+            <div class="text-sm font-black font-mono text-amber-700" id="statIssue">0</div>
+          </div>
+          <div class="bg-rose-50/70 border border-rose-200 rounded-lg px-2 py-1 text-center">
+            <div class="text-[10px] text-rose-700 font-medium">Chưa kiểm</div>
+            <div class="text-sm font-black font-mono text-rose-700" id="statMissing">0</div>
+          </div>
+        </div>
+
+        <div id="categoryFilterBar" class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-semibold text-slate-500">Lọc lô:</span>
+          <button onclick="setFilterCategory('IP')" id="btnCatIP" class="hidden px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[11px] font-bold text-blue-800 flex items-center gap-1">
+            <span>IP</span>
+            <span class="font-mono" id="badgeIP">0/0</span>
+            <span class="hidden"><span id="barIP" style="width:0%"></span></span>
+          </button>
+          <button onclick="setFilterCategory('POWER')" id="btnCatPower" class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-800 flex items-center gap-1">
+            <span>Power</span>
+            <span class="font-mono" id="badgePower">0/0</span>
+            <span class="hidden"><span id="barPower" style="width:0%"></span></span>
+          </button>
+          <button onclick="setFilterCategory('WDM')" id="btnCatWDM" class="hidden px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-bold text-indigo-800 flex items-center gap-1">
+            <span>WDM</span>
+            <span class="font-mono" id="badgeWDM">0/0</span>
+            <span class="hidden"><span id="barWDM" style="width:0%"></span></span>
+          </button>
+          <button onclick="toggleAllCategory()" id="btnViewAllCats" class="hidden px-2.5 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold">
+            Tất cả (0)
+          </button>
+          <span id="activeFilterBadge" class="hidden"></span>
+        </div>
       </div>
     </div>
 
@@ -671,6 +731,23 @@
         <button onclick="closeUserMgmtModal()" class="text-slate-400 hover:text-white p-1 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
       </div>
       <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+          <div class="font-bold text-blue-950 flex items-center justify-between gap-2">
+            <span><i class="fa-solid fa-sliders mr-1"></i>Phạm vi Lô Thiết bị Hiển thị (Admin)</span>
+          </div>
+          <label class="flex items-center justify-between gap-3 bg-white border border-blue-200 rounded-lg px-3 py-2 cursor-pointer">
+            <div>
+              <div class="font-bold text-slate-800">Bật thêm thiết bị IP &amp; DWDM</div>
+              <div class="text-[11px] text-slate-500">Mặc định chỉ hiển thị lô <b>Power</b>. Bật khi cần kiểm kê thêm IP / DWDM.</div>
+            </div>
+            <input id="enableIpDwdmToggle" type="checkbox" class="w-4 h-4 accent-blue-600 rounded shrink-0">
+          </label>
+          <div class="flex justify-end">
+            <button type="button" id="btnSaveCatSettings" onclick="saveCategorySettings(this)" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs">
+              Lưu phạm vi
+            </button>
+          </div>
+        </div>
         <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 space-y-2">
           <div class="font-bold text-teal-900 flex items-center justify-between gap-2">
             <span><i class="fa-solid fa-table mr-1"></i>Link Apps Script Đồng Bộ Google Sheet (Power)</span>
@@ -679,7 +756,7 @@
           <div class="flex gap-2">
             <input id="gsWebhookInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
                    class="flex-1 px-2.5 py-1.5 bg-white border border-teal-300 rounded-lg text-xs font-mono focus:outline-none">
-            <button type="button" onclick="saveGoogleSheetWebhook()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg text-xs shrink-0">Lưu</button>
+            <button type="button" onclick="saveGoogleSheetWebhook(this)" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg text-xs shrink-0">Lưu</button>
           </div>
         </div>
         <form onsubmit="return handleAddUserRole(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
@@ -921,11 +998,15 @@
       }
       const cfgData = cfgDoc.data() || {};
       window.googleSheetWebhookUrl = (cfgData.googleSheetWebhookUrl || '').trim();
+      enableIpDwdm = Boolean(cfgData.enableIpDwdm);
       RAW_CASES = await decryptPayloadWithSecret(cfgData.decryptSecret);
 
       const overlay = document.getElementById('authGateOverlay');
       if (overlay) overlay.classList.add('hidden');
       updateHeaderUserUI();
+      applyCategoryVisibilityUI();
+      setupStickyBarObserver();
+      startConfigRealtimeListener();
       startRealtimeChecksListener();
 
       if (!_appStarted) {
@@ -1013,24 +1094,133 @@
       }
     }
 
+    let enableIpDwdm = false;
+    let unsubscribeAppConfig = null;
+
+    function setGlobalBusy(busy, text = 'Đang xử lý...') {
+      const wrap = document.getElementById('globalProgressWrap');
+      const txtEl = document.getElementById('globalBusyText');
+      if (!wrap) return;
+      if (busy) {
+        if (txtEl) {
+          const sp = txtEl.querySelector('span');
+          if (sp) sp.innerText = text;
+        }
+        wrap.classList.remove('hidden');
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }
+
+    async function withBtnBusy(btn, busyLabel, fn) {
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i>${escapeHtml(busyLabel)}`;
+      }
+      try {
+        return await fn();
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = origHtml;
+        }
+      }
+    }
+
+    function getActiveSourceCases() {
+      return enableIpDwdm ? RAW_CASES : RAW_CASES.filter(c => c.category === 'POWER');
+    }
+
+    function applyCategoryVisibilityUI() {
+      const ipBtn = document.getElementById('btnCatIP');
+      const wdmBtn = document.getElementById('btnCatWDM');
+      const allBtn = document.getElementById('btnViewAllCats');
+      if (ipBtn) ipBtn.classList.toggle('hidden', !enableIpDwdm);
+      if (wdmBtn) wdmBtn.classList.toggle('hidden', !enableIpDwdm);
+      if (allBtn) allBtn.classList.toggle('hidden', !enableIpDwdm);
+      if (!enableIpDwdm && (activeCategory === 'IP' || activeCategory === 'WDM')) {
+        activeCategory = 'ALL';
+      }
+    }
+
+    function startConfigRealtimeListener() {
+      if (!fbDb || unsubscribeAppConfig) return;
+      unsubscribeAppConfig = fbDb.collection('dot2_config').doc('app').onSnapshot((doc) => {
+        if (!doc.exists) return;
+        const d = doc.data() || {};
+        window.googleSheetWebhookUrl = (d.googleSheetWebhookUrl || '').trim();
+        const nextIpDwdm = Boolean(d.enableIpDwdm);
+        if (nextIpDwdm !== enableIpDwdm) {
+          enableIpDwdm = nextIpDwdm;
+          applyCategoryVisibilityUI();
+          populateSiteFilter();
+          updateStats();
+          renderCases();
+        }
+      });
+    }
+
+    function setupStickyBarObserver() {
+      const sentinel = document.getElementById('stickySentinel');
+      const bar = document.getElementById('stickyControlBar');
+      const topBtn = document.getElementById('btnScrollTopQuick');
+      if (!sentinel || !bar || typeof IntersectionObserver === 'undefined') return;
+      const obs = new IntersectionObserver((entries) => {
+        const stuck = !entries[0].isIntersecting;
+        bar.classList.toggle('is-stuck', stuck);
+        if (topBtn) topBtn.classList.toggle('hidden', !stuck);
+      }, { threshold: 0, rootMargin: '-46px 0px 0px 0px' });
+      obs.observe(sentinel);
+    }
+
     function openUserMgmtModal() {
       if (currentUserRole !== 'admin') return;
       const gsInp = document.getElementById('gsWebhookInput');
       if (gsInp) gsInp.value = window.googleSheetWebhookUrl || '';
+      const toggle = document.getElementById('enableIpDwdmToggle');
+      if (toggle) toggle.checked = enableIpDwdm;
       document.getElementById('userMgmtModal').classList.remove('hidden');
       loadUsersList();
     }
 
-    async function saveGoogleSheetWebhook() {
+    async function saveCategorySettings(btn) {
+      if (currentUserRole !== 'admin' || !fbDb) return;
+      const toggle = document.getElementById('enableIpDwdmToggle');
+      const val = Boolean(toggle && toggle.checked);
+      await withBtnBusy(btn, 'Đang lưu...', async () => {
+        setGlobalBusy(true, 'Đang lưu cấu hình phạm vi...');
+        try {
+          await fbDb.collection('dot2_config').doc('app').set({ enableIpDwdm: val }, { merge: true });
+          enableIpDwdm = val;
+          applyCategoryVisibilityUI();
+          populateSiteFilter();
+          updateStats();
+          renderCases();
+          showToast('Đã cập nhật phạm vi hiển thị', val ? 'Đang bật Power + IP + DWDM' : 'Chỉ hiển thị lô Power', true);
+        } catch (e) {
+          showToast('Lỗi lưu phạm vi', e.message || String(e), false);
+        } finally {
+          setGlobalBusy(false);
+        }
+      });
+    }
+
+    async function saveGoogleSheetWebhook(btn) {
       if (currentUserRole !== 'admin' || !fbDb) return;
       const url = (document.getElementById('gsWebhookInput').value || '').trim();
-      try {
-        await fbDb.collection('dot2_config').doc('app').set({ googleSheetWebhookUrl: url }, { merge: true });
-        window.googleSheetWebhookUrl = url;
-        showToast('Đã lưu link Google Sheet Sync', url ? 'Tự động đồng bộ Lô Power khi check' : 'Đã tắt đồng bộ', true);
-      } catch (e) {
-        showToast('Lỗi lưu Webhook', e.message, false);
-      }
+      await withBtnBusy(btn, 'Đang lưu...', async () => {
+        setGlobalBusy(true, 'Đang lưu link Google Sheet...');
+        try {
+          await fbDb.collection('dot2_config').doc('app').set({ googleSheetWebhookUrl: url }, { merge: true });
+          window.googleSheetWebhookUrl = url;
+          showToast('Đã lưu link Google Sheet Sync', url ? 'Tự động đồng bộ Lô Power khi check' : 'Đã tắt đồng bộ', true);
+        } catch (e) {
+          showToast('Lỗi lưu Webhook', e.message, false);
+        } finally {
+          setGlobalBusy(false);
+        }
+      });
     }
 
     async function syncBoxToGoogleSheet(key) {
@@ -1100,13 +1290,28 @@
         return;
       }
       closeExportModal();
+      setGlobalBusy(true, `Đang đồng bộ Sheet (0/${powerChecked.length})...`);
       showToast('Đang đồng bộ lên Google Sheet...', `Đang đẩy ${powerChecked.length} kiện Power + ảnh`, true);
       let done = 0;
-      for (const c of powerChecked) {
-        await syncBoxToGoogleSheet(getCaseKey(c));
-        done++;
+      let errCount = 0;
+      try {
+        for (const c of powerChecked) {
+          try {
+            await syncBoxToGoogleSheet(getCaseKey(c));
+          } catch (e) {
+            errCount++;
+          }
+          done++;
+          setGlobalBusy(true, `Đang đồng bộ Sheet (${done}/${powerChecked.length})...`);
+        }
+        if (errCount > 0) {
+          showToast('Đồng bộ xong (có lỗi)', `Gửi ${done - errCount}/${powerChecked.length} kiện, lỗi ${errCount}`, false);
+        } else {
+          showToast('Hoàn tất đồng bộ Google Sheet', `Đã gửi ${done}/${powerChecked.length} kiện Power`, true);
+        }
+      } finally {
+        setGlobalBusy(false);
       }
-      showToast('Hoàn tất đồng bộ Google Sheet', `Đã gửi ${done}/${powerChecked.length} kiện Power`, true);
     }
 
     function closeUserMgmtModal() {
@@ -1579,6 +1784,7 @@ function init() {
       const cur = checkState[key] || { status: 'MISSING', note: '' };
       if (!canModifyBox(cur, targetStatus)) return;
       const docRef = fbDb.collection('dot2_checks').doc(key);
+      setGlobalBusy(true, targetStatus === 'MISSING' ? 'Đang mở khóa Box...' : 'Đang đồng bộ Cloud...');
       try {
         await fbDb.runTransaction(async (tx) => {
           const snap = await tx.get(docRef);
@@ -1641,6 +1847,8 @@ function init() {
         } else {
           showToast('Lỗi ghi Cloud', msg, false);
         }
+      } finally {
+        setGlobalBusy(false);
       }
     }
 
@@ -1751,10 +1959,39 @@ function init() {
       return { station: st, site: st };
     }
 
+    function cleanBoxLabel(rawLabel) {
+      let s = String(rawLabel || '').trim();
+      if (!s) return 'Chưa gắn nhãn';
+      s = s.replace(/^TTCMKV?\s*[-–:]?\s*/i, '').trim();
+      return s || String(rawLabel || '').trim();
+    }
+
+    function getSharedLocations(c) {
+      const locs = [];
+      const addLoc = (val) => {
+        const s = String(val || '').replace(/^TTCMKV?\s*[-–:]?\s*/i, '').trim();
+        if (!s || /dùng chung|chung 2 trạm|chưa rõ/i.test(s)) return;
+        if (!locs.includes(s)) locs.push(s);
+      };
+      if (Array.isArray(c.bbnt_refs)) {
+        c.bbnt_refs.forEach(r => {
+          addLoc(r.site);
+          addLoc(r.station);
+        });
+      }
+      if (c.note) {
+        String(c.note).split(/[,;|/]+/).forEach(part => addLoc(part));
+      }
+      if (c.bbnt_note) {
+        String(c.bbnt_note).split(/[,;|/]+/).forEach(part => addLoc(part));
+      }
+      return locs;
+    }
+
     function getBoxSummaryMeta(c) {
       const sInfo = parseCaseSite(c.note, c);
-      const lbl = (c.label_code || '').trim();
-      const lblUpper = lbl.toUpperCase();
+      const rawLbl = (c.label_code || '').trim();
+      const lbl = cleanBoxLabel(rawLbl);
 
       // Xác định hệ thống (IP / DWDM / Nguồn của IP / Nguồn của DWDM) & Đợt
       let sysLabel = 'Thiết bị';
@@ -1775,7 +2012,11 @@ function init() {
       const bbntFile = c.bbnt_file || 'PL BBNT Đợt 2';
       const bbntSheet = c.bbnt_sheet || c.station || 'HCM';
       const bbntMuc = c.bbnt_muc || '';
-      const isShared = String(c.case_no || '').toLowerCase().includes('chung') || (c.label_code || '').includes('Dùng chung');
+      const isShared = String(c.case_no || '').toLowerCase().includes('chung')
+        || rawLbl.toLowerCase().includes('dùng chung')
+        || String(sInfo.station || '').toLowerCase().includes('chung');
+      const sharedLocations = isShared ? getSharedLocations(c) : [];
+      const sharedLocationsText = sharedLocations.join(', ');
       const annexStatus = bbntFile;
       const annexCls = isShared
         ? 'bg-amber-50 text-amber-900 border-amber-300'
@@ -1789,7 +2030,10 @@ function init() {
         site: sInfo.site,
         sysLabel,
         dotLabel,
-        labelCode: lbl || 'Chưa gắn nhãn',
+        labelCode: lbl,
+        isShared,
+        sharedLocations,
+        sharedLocationsText,
         bbntFile,
         bbntSheet,
         bbntMuc,
@@ -1927,9 +2171,10 @@ function init() {
     function populateSiteFilter() {
       const menu = document.getElementById('siteFilterMenu');
       if (!menu) return;
+      const activePool = getActiveSourceCases();
       const sourceCases = activeCategory === 'ALL'
-        ? RAW_CASES
-        : RAW_CASES.filter(c => c.category === activeCategory);
+        ? activePool
+        : activePool.filter(c => c.category === activeCategory);
       const siteCounts = {};
       sourceCases.forEach(c => {
         const s = (c.station && String(c.station).trim()) ? String(c.station).trim() : 'HCM';
@@ -2549,7 +2794,8 @@ function init() {
     }
 
     function updateStats() {
-      const total = RAW_CASES.length;
+      const activePool = getActiveSourceCases();
+      const total = activePool.length;
       let okCount = 0;
       let issueCount = 0;
 
@@ -2559,7 +2805,7 @@ function init() {
         'WDM': { total: 0, checked: 0 }
       };
 
-      RAW_CASES.forEach(c => {
+      activePool.forEach(c => {
         const key = getCaseKey(c);
         const st = checkState[key] ? checkState[key].status : 'MISSING';
         if (catCounts[c.category]) catCounts[c.category].total++;
@@ -2574,7 +2820,9 @@ function init() {
 
       const missingCount = total - okCount - issueCount;
       const checkedTotal = okCount + issueCount;
-      const pct = Math.round((checkedTotal / total) * 100);
+      const pct = total > 0 ? Math.round((checkedTotal / total) * 100) : 0;
+      const allBtn = document.getElementById('btnViewAllCats');
+      if (allBtn) allBtn.innerText = `Tất cả (${total})`;
 
       document.getElementById('statTotal').innerText = total;
       document.getElementById('statChecked').innerText = okCount;
@@ -2612,7 +2860,8 @@ function init() {
       const container = document.getElementById('caseListContainer');
       container.innerHTML = '';
 
-      let filtered = RAW_CASES.filter(c => {
+      const activePool = getActiveSourceCases();
+      let filtered = activePool.filter(c => {
         // Lọc theo Lô
         if (activeCategory !== 'ALL' && c.category !== activeCategory) return false;
 
@@ -2701,7 +2950,7 @@ function init() {
       const isFiltered = !!(searchVal || activeCategory !== 'ALL' || activeSiteFilter !== 'ALL' || statusVal !== 'ALL');
       const cntBadge = document.getElementById('filteredCountBadge');
       if (cntBadge) {
-        cntBadge.innerText = `${filtered.length}/${RAW_CASES.length} kiện`;
+        cntBadge.innerText = `${filtered.length}/${activePool.length} kiện`;
         cntBadge.className = isFiltered
           ? 'text-[11px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5'
           : 'text-[11px] font-mono text-slate-500 hidden sm:inline px-1.5';
@@ -2761,10 +3010,11 @@ function init() {
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="bg-slate-800 text-white font-mono font-bold px-2 py-0.5 rounded text-xs sm:text-sm" title="Box Name">${c.box_name || 'N/A'}</span>
                 ${catBadge}
-                <span onclick="event.stopPropagation(); quickSearch('${meta.labelCode}')" title="Nhãn dán phân biệt lô hàng"
+                <span onclick="event.stopPropagation(); quickSearch('${escapeHtml(meta.labelCode)}')" title="Nhãn dán phân biệt lô hàng"
                       class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-mono font-bold px-1.5 py-0.5 rounded text-[11px] transition">
-                  <i class="fa-solid fa-tag text-amber-700 mr-1 text-[10px]"></i>${meta.labelCode}
+                  <i class="fa-solid fa-tag text-amber-700 mr-1 text-[10px]"></i>${escapeHtml(meta.labelCode)}
                 </span>
+                ${meta.isShared && meta.sharedLocationsText ? `<span class="bg-purple-50 text-purple-800 border border-purple-200 px-1.5 py-0.5 rounded text-[10px] font-semibold" title="Địa danh chuyển về"><i class="fa-solid fa-location-dot mr-0.5"></i>${escapeHtml(meta.sharedLocationsText)}</span>` : ''}
                 ${photoBadge}
                 ${extraBadge}
                 ${editorBadge}
@@ -3062,6 +3312,11 @@ function init() {
       const grid = document.getElementById('boxPhotosGrid');
       const countEl = document.getElementById('boxPhotosCount');
       if (!fbDb || !grid) return;
+      const grid = document.getElementById('boxPhotosGrid');
+      const countEl = document.getElementById('boxPhotosCount');
+      if (grid) {
+        grid.innerHTML = '<div class="col-span-full py-3 flex items-center justify-center gap-2 text-xs text-blue-700 bg-blue-50/70 rounded-lg border border-blue-200"><i class="fa-solid fa-spinner fa-spin"></i><span>Đang tải ảnh từ Cloud...</span></div>';
+      }
       try {
         const snap = await fbDb.collection('dot2_checks').doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
         currentModalPhotos = [];
@@ -3069,7 +3324,9 @@ function init() {
         if (countEl) countEl.innerText = `${currentModalPhotos.length}/20`;
         renderBoxPhotosGrid(key);
       } catch (e) {
-        grid.innerHTML = `<div class="col-span-full text-[11px] text-rose-600">Lỗi tải ảnh: ${escapeHtml(e.message)}</div>`;
+        if (grid) {
+          grid.innerHTML = `<div class="col-span-full p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-700 flex items-center justify-between gap-2"><span><i class="fa-solid fa-circle-exclamation mr-1"></i>Lỗi tải ảnh: ${escapeHtml(e.message || String(e))}</span><button type="button" onclick="loadBoxPhotos('${key}')" class="px-2 py-1 bg-rose-600 text-white rounded font-bold shrink-0">Thử lại</button></div>`;
+        }
       }
     }
 
@@ -3127,10 +3384,14 @@ function init() {
         return;
       }
       const files = Array.from(fileList).slice(0, remaining);
+      setGlobalBusy(true, `Đang xử lý ảnh (0/${files.length})...`);
       showToast('Đang nén & tải ảnh...', `Xử lý ${files.length} ảnh`, true);
       try {
         const photosCol = fbDb.collection('dot2_checks').doc(key).collection('photos');
+        let idx = 0;
         for (const f of files) {
+          idx++;
+          setGlobalBusy(true, `Đang tải ảnh lên Cloud (${idx}/${files.length})...`);
           const dataUrl = await compressImageToJpegDataUrl(f, 1600, 0.82);
           await photosCol.add({
             dataUrl,
@@ -3148,7 +3409,9 @@ function init() {
         await loadBoxPhotos(key);
         if (checkState[key] && checkState[key].status !== 'MISSING') syncBoxToGoogleSheet(key);
       } catch (e) {
-        showToast('Lỗi lưu ảnh', e.message, false);
+        showToast('Lỗi lưu ảnh', e.message || String(e), false);
+      } finally {
+        setGlobalBusy(false);
       }
     }
 
@@ -3401,20 +3664,26 @@ function init() {
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div class="bg-blue-50 border border-blue-200 rounded-xl p-2.5">
-            <div class="text-[11px] text-blue-700 font-semibold uppercase">Trung tâm nhận</div>
-            <div class="text-xs sm:text-sm font-black text-blue-950 mt-0.5 break-words">${meta.station}</div>
+            <div class="text-[11px] text-blue-700 font-semibold uppercase">Trung tâm nhận / Site</div>
+            <div class="text-xs sm:text-sm font-black text-blue-950 mt-0.5 break-words">${escapeHtml(meta.station)}</div>
+            ${meta.isShared && meta.sharedLocationsText ? `
+              <div class="mt-1 text-[11px] text-purple-800 font-semibold leading-snug">
+                <i class="fa-solid fa-location-dot mr-1"></i>Chuyển về: ${escapeHtml(meta.sharedLocationsText)}
+              </div>
+            ` : ''}
           </div>
           <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-2.5">
             <div class="text-[11px] text-indigo-700 font-semibold uppercase">Hệ thống / Đợt</div>
-            <div class="text-xs sm:text-sm font-black text-indigo-950 mt-0.5">${meta.sysLabel} • ${meta.dotLabel}</div>
+            <div class="text-xs sm:text-sm font-black text-indigo-950 mt-0.5">${escapeHtml(meta.sysLabel)} • ${escapeHtml(meta.dotLabel)}</div>
           </div>
-          <div class="bg-amber-100 border border-amber-300 rounded-xl p-2.5">
+          <div class="sm:col-span-2 bg-amber-100 border border-amber-300 rounded-xl p-2.5">
             <div class="text-[11px] text-amber-800 font-semibold uppercase">Ký hiệu ghi vỏ thùng</div>
-            <div class="text-xs sm:text-sm font-mono font-black text-amber-950 mt-0.5 break-all">${meta.labelCode}</div>
-          </div>
-          <div class="bg-slate-100 border border-slate-200 rounded-xl p-2.5">
-            <div class="text-[11px] text-slate-600 font-semibold uppercase">Chuyển về Site</div>
-            <div class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5 break-words">${meta.site}</div>
+            <div class="text-xs sm:text-sm font-mono font-black text-amber-950 mt-0.5 break-all">${escapeHtml(meta.labelCode)}</div>
+            ${meta.isShared ? `
+              <div class="mt-1 pt-1 border-t border-amber-300/70 text-[11px] text-amber-900 font-semibold">
+                <i class="fa-solid fa-share-nodes mr-1"></i>Vật tư dùng chung — Chuyển về các địa danh: <b>${escapeHtml(meta.sharedLocationsText || meta.bbntSheet || 'Theo BBNT bên dưới')}</b>
+              </div>
+            ` : ''}
           </div>
         </div>
 
