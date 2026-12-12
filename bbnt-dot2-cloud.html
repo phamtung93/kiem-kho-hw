@@ -286,9 +286,9 @@
           </button>
           <div id="statusFilterMenu" class="hidden absolute right-0 sm:left-0 mt-1 w-36 bg-white border border-slate-200 rounded-lg shadow-xl z-40 py-1 text-[11px]">
             <button type="button" onclick="selectStatusOption('ALL', 'Mọi trạng thái')" data-val="ALL" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-blue-700 bg-blue-50 font-semibold"><span>Mọi trạng thái</span><i class="fa-solid fa-check text-[9px]"></i></button>
-            <button type="button" onclick="selectStatusOption('MISSING', 'Chưa kiểm')" data-val="MISSING" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-slate-700"><span>Chưa kiểm</span></button>
-            <button type="button" onclick="selectStatusOption('OK', 'Đã check')" data-val="OK" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-slate-700"><span>Đã check</span></button>
-            <button type="button" onclick="selectStatusOption('ISSUE', 'Ghi nhận lỗi')" data-val="ISSUE" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-slate-700"><span>Ghi nhận lỗi</span></button>
+            <button type="button" onclick="selectStatusOption('MISSING', 'Chưa check')" data-val="MISSING" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-slate-700"><span>Chưa check</span></button>
+            <button type="button" onclick="selectStatusOption('OK', 'Đã check đủ')" data-val="OK" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-slate-700"><span>Đã check đủ</span></button>
+            <button type="button" onclick="selectStatusOption('ISSUE', 'Có sai khác')" data-val="ISSUE" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-slate-700"><span>Có sai khác</span></button>
           </div>
         </div>
 
@@ -311,15 +311,15 @@
             <div class="text-sm font-black font-mono text-slate-800" id="statTotal">0</div>
           </div>
           <div class="bg-emerald-50/70 border border-emerald-200 rounded-lg px-2 py-1 text-center">
-            <div class="text-[10px] text-emerald-700 font-medium">Đã check</div>
+            <div class="text-[10px] text-emerald-700 font-medium">Đã check đủ</div>
             <div class="text-sm font-black font-mono text-emerald-700"><span id="statChecked">0</span> <span class="text-[10px] font-semibold" id="statCheckedPct">0%</span></div>
           </div>
           <div class="bg-amber-50/70 border border-amber-200 rounded-lg px-2 py-1 text-center">
-            <div class="text-[10px] text-amber-700 font-medium">Lỗi / Thiếu</div>
+            <div class="text-[10px] text-amber-700 font-medium">Có sai khác</div>
             <div class="text-sm font-black font-mono text-amber-700" id="statIssue">0</div>
           </div>
           <div class="bg-rose-50/70 border border-rose-200 rounded-lg px-2 py-1 text-center">
-            <div class="text-[10px] text-rose-700 font-medium">Chưa kiểm</div>
+            <div class="text-[10px] text-rose-700 font-medium">Chưa check</div>
             <div class="text-sm font-black font-mono text-rose-700" id="statMissing">0</div>
           </div>
         </div>
@@ -657,7 +657,7 @@
       <div class="p-3 sm:p-4 overflow-y-auto space-y-3 flex-1 text-xs sm:text-sm" id="modalContent">
       </div>
       <div class="p-3 bg-slate-100 border-t shrink-0">
-        <div class="grid grid-cols-2 gap-2 w-full" id="modalActionButtons"></div>
+        <div class="grid grid-cols-1 gap-2 w-full" id="modalActionButtons"></div>
       </div>
     </div>
   </div>
@@ -2978,15 +2978,15 @@ function init() {
         else catBadge = '<span class="bg-teal-100 text-teal-800 text-[10px] font-bold px-1.5 py-0.5 rounded">NGUỒN</span>';
 
         let cardBorder = 'border-slate-200';
-        let statusBadge = '<span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-[11px] font-semibold">Chưa kiểm</span>';
+        let statusBadge = '<span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-[11px] font-semibold">Chưa check</span>';
         if (st === 'OK') {
           cardBorder = 'border-emerald-400 bg-emerald-50/20';
           const whoTxt = curState.checkedBy ? ` · ${curState.checkedBy.split('@')[0]}${curState.checkedAtText ? ' ' + curState.checkedAtText : ''}` : '';
-          statusBadge = `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1" title="Đã khóa bởi ${curState.checkedBy || ''}"><i class="fa-solid fa-lock text-[10px]"></i> Đã check${whoTxt}</span>`;
+          statusBadge = `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1" title="Đã khóa bởi ${curState.checkedBy || ''}"><i class="fa-solid fa-lock text-[10px]"></i> Đã check đủ${whoTxt}</span>`;
         } else if (st === 'ISSUE') {
           cardBorder = 'border-amber-400 bg-amber-50/25';
           const whoErr = curState.checkedBy ? ` · ${curState.checkedBy.split('@')[0]}` : '';
-          statusBadge = `<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i> Lỗi${whoErr}</span>`;
+          statusBadge = `<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1"><i class="fa-solid fa-circle-exclamation"></i> Có sai khác${whoErr}</span>`;
         }
 
         const meta = getBoxSummaryMeta(c);
@@ -3034,42 +3034,39 @@ function init() {
 
             ${st === 'ISSUE' ? `
               <div class="mt-1.5 pt-1.5 border-t border-amber-200 flex items-center gap-2 text-[11px]" onclick="event.stopPropagation()">
-                <span class="font-semibold text-amber-800 shrink-0">Lỗi:</span>
-                <input type="text" value="${curState.note || ''}" onchange="setCaseNote('${key}', this.value)" placeholder="Rách seal, móp thùng, thiếu phụ kiện..."
+                <span class="font-semibold text-amber-800 shrink-0">Sai khác:</span>
+                <input type="text" value="${escapeHtml(curState.note || '')}" onchange="setCaseNote('${key}', this.value)" placeholder="Dư / thiếu vật tư, sai SN..."
                        class="flex-1 bg-white border border-amber-300 rounded px-2 py-0.5 text-xs focus:outline-none">
               </div>
             ` : (st === 'OK' && curState.note ? `
-              <div class="mt-1 text-[11px] text-emerald-700"><b>Ghi chú:</b> ${curState.note}</div>
+              <div class="mt-1 text-[11px] text-emerald-700"><b>Ghi chú:</b> ${escapeHtml(curState.note)}</div>
             ` : '')}
           </div>
 
-          <!-- Action Buttons rõ ràng: Kiểm kê / Báo lỗi / Kết quả -->
+          <!-- Action Buttons: Luồng 1 nút Kiểm kê -> tự chốt trạng thái bên trong -->
           <div class="flex gap-1.5 self-end sm:self-center shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
             ${st === 'MISSING' ? `
-              <button onclick="openBoxForCheck('${key}', 'OK', this)" class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-sm active:scale-95 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5">
+              <button onclick="openBoxForCheck('${key}', 'CHECK', this)" class="flex-1 sm:flex-none min-h-[38px] px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-sm rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
                 <i class="fa-solid fa-clipboard-check"></i><span>Kiểm kê (${c.items.length})</span>
               </button>
-              <button onclick="openBoxForCheck('${key}', 'ISSUE', this)" class="min-h-[38px] px-3 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1">
-                <i class="fa-solid fa-triangle-exclamation"></i><span>Báo lỗi</span>
-              </button>
             ` : (st === 'OK' ? `
-              <button disabled class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-emerald-100 text-emerald-700 border border-emerald-200 opacity-60 cursor-not-allowed rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-check-double"></i><span>Đã check ✓</span>
+              <button disabled class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-emerald-100 text-emerald-700 border border-emerald-200 opacity-75 cursor-not-allowed rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-check-double"></i><span>Đã check đủ</span>
               </button>
-              <button onclick="openBoxForCheck('${key}', 'VIEW', this)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-eye"></i><span>Kết quả</span>
+              <button onclick="openBoxForCheck('${key}', 'VIEW', this)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-eye"></i><span>Xem</span>
               </button>
-              <button onclick="requestStatusChange('${key}', 'MISSING')" class="min-h-[38px] px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-xs transition" title="Đặt lại Chưa kiểm">
+              <button onclick="requestStatusChange('${key}', 'MISSING')" class="min-h-[38px] px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-xs" title="Đặt lại Chưa check">
                 <i class="fa-solid fa-rotate-left"></i>
               </button>
             ` : `
-              <button disabled class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-amber-100 text-amber-800 border border-amber-200 opacity-70 cursor-not-allowed rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-triangle-exclamation"></i><span>Đã báo lỗi</span>
+              <button disabled class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-amber-100 text-amber-800 border border-amber-200 opacity-80 cursor-not-allowed rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-circle-exclamation"></i><span>Có sai khác</span>
               </button>
-              <button onclick="openBoxForCheck('${key}', 'VIEW', this)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-eye"></i><span>Kết quả / Sửa</span>
+              <button onclick="openBoxForCheck('${key}', 'VIEW', this)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-pen-to-square"></i><span>Xem / Sửa</span>
               </button>
-              <button onclick="requestStatusChange('${key}', 'MISSING')" class="min-h-[38px] px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-xs transition" title="Đặt lại Chưa kiểm">
+              <button onclick="requestStatusChange('${key}', 'MISSING')" class="min-h-[38px] px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-xs" title="Đặt lại Chưa check">
                 <i class="fa-solid fa-rotate-left"></i>
               </button>
             `)}
@@ -3618,6 +3615,95 @@ function init() {
           `).join('');
         }
       }
+      renderModalSmartActionButton(key);
+    }
+
+    function computeSmartBoxOutcome(key) {
+      const c = RAW_CASES.find(x => getCaseKey(x) === key);
+      const st = checkState[key] || {};
+      const partChecks = st.partChecks || {};
+      const extraItems = Array.isArray(st.extraItems) ? st.extraItems : [];
+      const issueDetails = [];
+
+      if (c && Array.isArray(c.items)) {
+        c.items.forEach((it, idx) => {
+          const plQty = Number(it.qty || 1);
+          const pc = getNormalizedPartState(partChecks[idx], plQty);
+          const hasCustom = Boolean(pc.actualSn || pc.note || pc.actualQty !== plQty);
+          if (pc.status === 'ISSUE' || hasCustom) {
+            const name = it.model || it.part_no || `#${idx + 1}`;
+            const parts = [];
+            if (pc.actualQty !== plQty) parts.push(`SL ${pc.actualQty}/${plQty}`);
+            if (pc.actualSn) parts.push(`SN: ${pc.actualSn}`);
+            if (pc.note) parts.push(pc.note);
+            issueDetails.push(`${name}${parts.length ? ' (' + parts.join(', ') + ')' : ' (Thiếu/Sai)'}`);
+          }
+        });
+      }
+
+      const extraDetails = extraItems.map(ex => {
+        const nm = (ex.model || 'Hàng dư').trim();
+        const q = ex.qty || 1;
+        const sn = ex.sn ? ` SN:${ex.sn}` : '';
+        return `Dư: ${nm} x${q}${sn}`;
+      });
+
+      const hasDiff = issueDetails.length > 0 || extraDetails.length > 0;
+      const summaryNote = [...issueDetails, ...extraDetails].join(' | ');
+      return {
+        status: hasDiff ? 'ISSUE' : 'OK',
+        issueCount: issueDetails.length,
+        extraCount: extraDetails.length,
+        summaryNote
+      };
+    }
+
+    function renderModalSmartActionButton(key) {
+      const actionWrap = document.getElementById('modalActionButtons');
+      if (!actionWrap || currentOpenModalKey !== key) return;
+      const editable = isBoxEditableByMe(key);
+      const curSt = checkState[key] ? checkState[key].status : 'MISSING';
+      const outcome = computeSmartBoxOutcome(key);
+
+      if (!editable) {
+        actionWrap.innerHTML = `
+          <button disabled class="min-h-[42px] px-4 py-2 bg-slate-200 text-slate-500 cursor-not-allowed rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-lock"></i> ${curSt === 'OK' ? 'Đã check đủ (Chỉ xem)' : (curSt === 'ISSUE' ? 'Đã check · Có sai khác (Chỉ xem)' : 'Chế độ chỉ xem')}
+          </button>
+        `;
+        return;
+      }
+
+      if (outcome.status === 'ISSUE') {
+        const diffTags = [];
+        if (outcome.issueCount > 0) diffTags.push(`${outcome.issueCount} mục thiếu/sai`);
+        if (outcome.extraCount > 0) diffTags.push(`${outcome.extraCount} hàng dư`);
+        actionWrap.innerHTML = `
+          <button type="button" onclick="submitSmartBoxCheck('${key}', this)" class="min-h-[42px] px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            <span>Hoàn tất · Có sai khác (${diffTags.join(', ')})</span>
+          </button>
+        `;
+      } else {
+        actionWrap.innerHTML = `
+          <button type="button" onclick="submitSmartBoxCheck('${key}', this)" class="min-h-[42px] px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
+            <i class="fa-solid fa-check-double"></i>
+            <span>${curSt === 'OK' ? 'Cập nhật · Đã check đủ hàng' : 'Hoàn tất · Đã check đủ hàng'}</span>
+          </button>
+        `;
+      }
+    }
+
+    async function submitSmartBoxCheck(key, btnEl) {
+      if (!isBoxEditableByMe(key)) return;
+      const outcome = computeSmartBoxOutcome(key);
+      const curNote = (checkState[key] && checkState[key].note) || '';
+      const finalNote = outcome.status === 'ISSUE'
+        ? (outcome.summaryNote || curNote || 'Có sai khác so với BBNT')
+        : curNote;
+      await withBtnBusy(btnEl, 'Đang lưu Cloud...', async () => {
+        await runMutexStatusTransaction(key, outcome.status, finalNote);
+      });
     }
 
     function openBoxForCheck(key, mode = 'OK', btnEl = null) {
@@ -3665,12 +3751,12 @@ function init() {
 
         <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
           <div class="text-xs font-bold ${modalSt === 'OK' ? 'text-emerald-700' : (modalSt === 'ISSUE' ? 'text-amber-700' : 'text-slate-600')}">
-            ${modalSt === 'OK' ? '<i class="fa-solid fa-circle-check mr-1"></i>Đã kiểm tra xong' : (modalSt === 'ISSUE' ? '<i class="fa-solid fa-triangle-exclamation mr-1"></i>Đang ghi nhận lỗi' : '<i class="fa-regular fa-clock mr-1"></i>Chưa kiểm tra')}
+            ${modalSt === 'OK' ? '<i class="fa-solid fa-circle-check mr-1"></i>Đã check đủ hàng' : (modalSt === 'ISSUE' ? '<i class="fa-solid fa-circle-exclamation mr-1"></i>Đã check · Có sai khác' : '<i class="fa-regular fa-clock mr-1"></i>Chưa check')}
           </div>
           ${(modalSt !== 'MISSING' && editable) ? `
             <button onclick="requestStatusChange('${key}', 'MISSING')"
-                    class="px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-300 text-slate-600 hover:text-rose-600 rounded-lg text-xs font-semibold transition">
-              <i class="fa-solid fa-rotate-left mr-1"></i>Đặt lại Chưa kiểm
+                    class="px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-300 text-slate-600 hover:text-rose-600 rounded-lg text-xs font-semibold">
+              <i class="fa-solid fa-rotate-left mr-1"></i>Đặt lại Chưa check
             </button>
           ` : ''}
         </div>
@@ -3770,19 +3856,6 @@ function init() {
       `;
       document.getElementById('modalContent').innerHTML = html;
       renderModalPartsAndExtras(key);
-
-      const curSt = checkState[key] ? checkState[key].status : 'MISSING';
-      const actionWrap = document.getElementById('modalActionButtons');
-      if (actionWrap) {
-        actionWrap.innerHTML = `
-          <button ${(curSt === 'OK' || !editable) ? 'disabled' : `onclick="requestStatusChange('${key}', 'OK')"`} class="min-h-[40px] px-3.5 py-2 ${curSt === 'OK' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 opacity-60 cursor-not-allowed' : (!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white active:scale-95')} rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
-            <i class="fa-solid fa-check"></i> ${curSt === 'OK' ? 'Đã check ✓' : 'Hoàn tất Đã check'}
-          </button>
-          <button ${!editable ? 'disabled' : `onclick="requestStatusChange('${key}', 'ISSUE')"`} class="min-h-[40px] px-3.5 py-2 ${curSt === 'ISSUE' ? 'bg-amber-100 text-amber-800 border border-amber-200 opacity-75' : (!editable ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-600 text-white active:scale-95')} rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
-            <i class="fa-solid fa-triangle-exclamation"></i> ${curSt === 'ISSUE' ? 'Cập nhật Lỗi' : 'Lưu Báo lỗi'}
-          </button>
-        `;
-      }
 
       document.getElementById('itemModal').classList.remove('hidden');
 
