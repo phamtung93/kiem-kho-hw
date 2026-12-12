@@ -3312,11 +3312,7 @@ function init() {
       const grid = document.getElementById('boxPhotosGrid');
       const countEl = document.getElementById('boxPhotosCount');
       if (!fbDb || !grid) return;
-      const grid = document.getElementById('boxPhotosGrid');
-      const countEl = document.getElementById('boxPhotosCount');
-      if (grid) {
-        grid.innerHTML = '<div class="col-span-full py-3 flex items-center justify-center gap-2 text-xs text-blue-700 bg-blue-50/70 rounded-lg border border-blue-200"><i class="fa-solid fa-spinner fa-spin"></i><span>Đang tải ảnh từ Cloud...</span></div>';
-      }
+      grid.innerHTML = '<div class="col-span-full py-3 flex items-center justify-center gap-2 text-xs text-blue-700 bg-blue-50/70 rounded-lg border border-blue-200"><i class="fa-solid fa-spinner fa-spin"></i><span>Đang tải ảnh từ Cloud...</span></div>';
       try {
         const snap = await fbDb.collection('dot2_checks').doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
         currentModalPhotos = [];
