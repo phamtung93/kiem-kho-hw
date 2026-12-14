@@ -3725,6 +3725,14 @@ function init() {
       return true;
     }
 
+    function canAddPhotoToBox(key) {
+      if (currentUserRole !== 'admin' && currentUserRole !== 'checker') return false;
+      const st = checkState[key] || {};
+      const activeEditor = getActiveEditor(st);
+      if (activeEditor && activeEditor !== currentUserEmail) return false;
+      return true;
+    }
+
     const pendingDetailSaves = {};
     const detailDebounceTimers = {};
 
@@ -3949,6 +3957,7 @@ function init() {
 
     function renderScopedPhotoStrip(key, scope, refIndex, refLabel, editable) {
       const list = getScopedPhotos(scope, refIndex);
+      const canAddPhoto = canAddPhotoToBox(key);
       const isIssue = scope === 'ISSUE';
       const title = isIssue ? 'Ảnh Thiếu / Sai' : 'Ảnh Hàng dư / Ngoài PL';
       const borderCls = isIssue ? 'border-rose-200 bg-rose-50/50' : 'border-purple-200 bg-purple-50/50';
@@ -3961,7 +3970,7 @@ function init() {
             <span class="text-[11px] font-bold ${textCls}">
               <i class="fa-solid fa-camera mr-1"></i>${title} (${list.length}/5)
             </span>
-            ${editable ? `
+            ${canAddPhoto ? `
               <div class="flex items-center gap-1">
                 <button type="button" onclick="triggerBoxPhotoUpload('${key}', true, '${scope}', ${refIndex}, '${safeLblJs}')"
                         class="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold">
@@ -3976,16 +3985,19 @@ function init() {
           </div>
           ${list.length > 0 ? `
             <div class="grid grid-cols-5 gap-1.5">
-              ${list.map((p, idx) => `
+              ${list.map((p, idx) => {
+                const canDeletePhoto = editable || (canAddPhoto && p && p.uploadedBy === currentUserEmail);
+                return `
                 <div class="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
                   <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="${safeLbl} ${idx + 1}">
-                  ${editable ? `
+                  ${canDeletePhoto ? `
                     <button type="button" onclick="deleteBoxPhoto('${key}', '${p.id}')" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600/90 text-white text-[9px] flex items-center justify-center shadow" title="Xóa ảnh">
                       <i class="fa-solid fa-xmark"></i>
                     </button>
                   ` : ''}
                 </div>
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           ` : `<div class="text-[10px] text-slate-400 italic">Chưa có ảnh minh chứng (tối đa 5 ảnh)</div>`}
         </div>
@@ -4026,6 +4038,7 @@ function init() {
         filterEl.innerHTML = mkTab('ALL', 'Tất cả', cntAll) + mkTab('BOX', 'Tổng quan', cntBox) + mkTab('ISSUE', 'Thiếu/Sai', cntIss) + mkTab('EXTRA', 'Ngoài PL', cntExt);
       }
       const editable = isBoxEditableByMe(key);
+      const canAddPhoto = canAddPhotoToBox(key);
       const list = currentPhotoScopeFilter === 'ALL'
         ? currentModalPhotos
         : currentModalPhotos.filter(p => (p.scope || 'BOX') === currentPhotoScopeFilter);
@@ -4040,11 +4053,12 @@ function init() {
           : (sc === 'EXTRA'
             ? '<span class="absolute top-1 left-1 px-1 py-0.2 rounded bg-purple-600/90 text-white text-[8px] font-bold">Ngoài PL</span>'
             : '<span class="absolute top-1 left-1 px-1 py-0.2 rounded bg-slate-800/80 text-white text-[8px] font-bold">Tổng quan</span>');
+        const canDeletePhoto = editable || (canAddPhoto && p && p.uploadedBy === currentUserEmail);
         return `
           <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
             <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="Ảnh ${i + 1}">
             ${scBadge}
-            ${editable ? `
+            ${canDeletePhoto ? `
               <button type="button" onclick="deleteBoxPhoto('${key}', '${p.id}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 text-white text-[10px] flex items-center justify-center shadow hover:bg-rose-700" title="Xóa ảnh">
                 <i class="fa-solid fa-xmark"></i>
               </button>
@@ -4063,8 +4077,8 @@ function init() {
     }
 
     function triggerBoxPhotoUpload(key, fromCamera, scope = 'BOX', refIndex = -1, refLabel = '') {
-      if (!isBoxEditableByMe(key)) {
-        showToast('Không thể thêm ảnh', 'Box đang được người khác giữ lượt hoặc đã khóa', false);
+      if (!canAddPhotoToBox(key)) {
+        showToast('Không thể thêm ảnh', 'Box đang được người khác giữ lượt thao tác hoặc bạn chưa có quyền thêm ảnh', false);
         return;
       }
       if (currentModalPhotos.length >= 20) {
@@ -4500,7 +4514,7 @@ function init() {
         }
         const newCount = currentModalPhotos.length + files.length;
         const metaPatch = { photoCount: newCount };
-        if (currentOpenModalKey === key) {
+        if (currentOpenModalKey === key && isBoxEditableByMe(key)) {
           metaPatch.editingBy = currentUserEmail;
           metaPatch.editingAt = firebase.firestore.FieldValue.serverTimestamp();
         }
@@ -4519,7 +4533,9 @@ function init() {
     }
 
     async function deleteBoxPhoto(key, photoId) {
-      if (!isBoxEditableByMe(key)) return;
+      const targetPhoto = currentModalPhotos.find(x => x.id === photoId);
+      const canDelete = isBoxEditableByMe(key) || (canAddPhotoToBox(key) && targetPhoto && targetPhoto.uploadedBy === currentUserEmail);
+      if (!canDelete) return;
       try {
         await fbDb.collection('dot2_checks').doc(key).collection('photos').doc(photoId).delete();
         currentModalPhotos = currentModalPhotos.filter(x => x.id !== photoId);
@@ -4832,6 +4848,7 @@ function init() {
       const meta = getBoxSummaryMeta(c);
       const modalSt = (checkState[key] && checkState[key].status) || 'MISSING';
       const editable = isBoxEditableByMe(key);
+      const canAddPhoto = canAddPhotoToBox(key);
       document.getElementById('modalTitle').innerText = `BOX ${c.box_name || 'N/A'} (CASE #${c.case_no})`;
       document.getElementById('modalSubtitle').innerText = `${meta.station} • ${meta.sysLabel} (${meta.dotLabel})`;
 
@@ -4983,7 +5000,7 @@ function init() {
             <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">
               Khối C · Thư viện ảnh Box (<span id="boxPhotosCount">0/20</span>)
             </p>
-            ${editable ? `
+            ${canAddPhoto ? `
               <div class="flex items-center gap-2">
                 <button type="button" onclick="triggerBoxPhotoUpload('${key}', true)" class="min-h-[38px] px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold">
                   <i class="fa-solid fa-camera mr-1"></i>Chụp ảnh
