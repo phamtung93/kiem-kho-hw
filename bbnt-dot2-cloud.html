@@ -347,6 +347,28 @@
           </button>
           <span id="activeFilterBadge" class="hidden"></span>
         </div>
+
+        <div id="adminQuickFilterBar" class="hidden flex items-center gap-1.5 flex-wrap pt-1.5 mt-1.5 border-t border-slate-100">
+          <span class="text-[11px] font-bold text-indigo-700"><i class="fa-solid fa-shield-halved mr-1"></i>Lọc nhanh Admin:</span>
+          <button type="button" onclick="toggleAdminQuickFilter('HAS_PHOTO')" id="btnAdminHasPhoto"
+                  class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-bold text-indigo-800 flex items-center gap-1">
+            <i class="fa-solid fa-camera text-[10px]"></i>
+            <span>Có ảnh</span>
+            <span class="font-mono" id="badgeAdminPhoto">(0)</span>
+          </button>
+          <button type="button" onclick="toggleAdminQuickFilter('OUT_ANNEX')" id="btnAdminOutAnnex"
+                  class="px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-[11px] font-bold text-purple-800 flex items-center gap-1">
+            <i class="fa-solid fa-tag text-[10px]"></i>
+            <span>Ngoài Annex</span>
+            <span class="font-mono" id="badgeAdminOutAnnex">(0)</span>
+          </button>
+          <button type="button" onclick="toggleAdminQuickFilter('UNCHECKED_PARTS')" id="btnAdminUncheckedParts"
+                  class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-[11px] font-bold text-rose-800 flex items-center gap-1">
+            <i class="fa-solid fa-list-check text-[10px]"></i>
+            <span>Sót check món con</span>
+            <span class="font-mono" id="badgeAdminUncheckedParts">(0)</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -1023,6 +1045,10 @@
       if (userMgmtBtn) {
         if (currentUserRole === 'admin') userMgmtBtn.classList.remove('hidden');
         else userMgmtBtn.classList.add('hidden');
+      }
+      const adminFilterBar = document.getElementById('adminQuickFilterBar');
+      if (adminFilterBar) {
+        adminFilterBar.classList.toggle('hidden', currentUserRole !== 'admin');
       }
       if (badge) {
         badge.classList.remove('hidden');
@@ -2690,9 +2716,36 @@ function init() {
       renderCases();
     }
 
+    let adminQuickFilter = 'NONE';
+
+    function hasUncheckedPartsAfterCheck(c, stObj) {
+      if (!stObj || stObj.status === 'MISSING') return false;
+      const items = Array.isArray(c.items) ? c.items : [];
+      if (items.length === 0) return false;
+      const pc = stObj.partChecks || {};
+      return items.some((it, idx) => getNormalizedPartState(pc[idx], Number(it.qty || 1)).status === 'UNCHECKED');
+    }
+
+    function toggleAdminQuickFilter(mode) {
+      adminQuickFilter = (adminQuickFilter === mode) ? 'NONE' : mode;
+      const map = [
+        ['HAS_PHOTO', 'btnAdminHasPhoto', 'bg-indigo-600 text-white border-indigo-600', 'bg-indigo-50/70 text-indigo-800 border-indigo-200'],
+        ['OUT_ANNEX', 'btnAdminOutAnnex', 'bg-purple-600 text-white border-purple-600', 'bg-purple-50/70 text-purple-800 border-purple-200'],
+        ['UNCHECKED_PARTS', 'btnAdminUncheckedParts', 'bg-rose-600 text-white border-rose-600', 'bg-rose-50/70 text-rose-800 border-rose-200']
+      ];
+      map.forEach(([m, id, activeCls, idleCls]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        activeCls.split(' ').forEach(cls => el.classList.toggle(cls, adminQuickFilter === m));
+        idleCls.split(' ').forEach(cls => el.classList.toggle(cls, adminQuickFilter !== m));
+      });
+      renderCases();
+    }
+
     function resetAllFilters() {
       activeCategory = 'ALL';
       activeSiteFilter = 'ALL';
+      if (adminQuickFilter !== 'NONE') toggleAdminQuickFilter('NONE');
       syncSiteFilterUI('ALL');
       selectStatusOption('ALL', 'Mọi trạng thái');
       if (document.getElementById('searchInput')) document.getElementById('searchInput').value = '';
@@ -3263,6 +3316,9 @@ function init() {
       const total = activePool.length;
       let okCount = 0;
       let issueCount = 0;
+      let adminPhotoCnt = 0;
+      let adminOutAnnexCnt = 0;
+      let adminUncheckedPartsCnt = 0;
 
       const catCounts = {
         'IP': { total: 0, checked: 0 },
@@ -3272,7 +3328,8 @@ function init() {
 
       activePool.forEach(c => {
         const key = getCaseKey(c);
-        const st = checkState[key] ? checkState[key].status : 'MISSING';
+        const stObj = checkState[key];
+        const st = stObj ? stObj.status : 'MISSING';
         if (catCounts[c.category]) catCounts[c.category].total++;
         if (st === 'OK') {
           okCount++;
@@ -3281,7 +3338,16 @@ function init() {
           issueCount++;
           catCounts[c.category].checked++;
         }
+        if (stObj && Number(stObj.photoCount || 0) > 0) adminPhotoCnt++;
+        if (c.ax === 'NGOÀI ANNEX' || c.ax === 'CÓ HÀNG NGOÀI ANNEX') adminOutAnnexCnt++;
+        if (hasUncheckedPartsAfterCheck(c, stObj)) adminUncheckedPartsCnt++;
       });
+      const bPh = document.getElementById('badgeAdminPhoto');
+      const bOa = document.getElementById('badgeAdminOutAnnex');
+      const bUp = document.getElementById('badgeAdminUncheckedParts');
+      if (bPh) bPh.innerText = `(${adminPhotoCnt})`;
+      if (bOa) bOa.innerText = `(${adminOutAnnexCnt})`;
+      if (bUp) bUp.innerText = `(${adminUncheckedPartsCnt})`;
 
       const missingCount = total - okCount - issueCount;
       const checkedTotal = okCount + issueCount;
@@ -3361,6 +3427,13 @@ function init() {
           if (statusVal === 'MISSING' && st !== 'MISSING') return false;
           if (statusVal === 'OK' && st !== 'OK') return false;
           if (statusVal === 'ISSUE' && st !== 'ISSUE') return false;
+        }
+
+        if (currentUserRole === 'admin' && adminQuickFilter !== 'NONE') {
+          const stObj = checkState[key];
+          if (adminQuickFilter === 'HAS_PHOTO' && !(stObj && Number(stObj.photoCount || 0) > 0)) return false;
+          if (adminQuickFilter === 'OUT_ANNEX' && c.ax !== 'NGOÀI ANNEX' && c.ax !== 'CÓ HÀNG NGOÀI ANNEX') return false;
+          if (adminQuickFilter === 'UNCHECKED_PARTS' && !hasUncheckedPartsAfterCheck(c, stObj)) return false;
         }
 
         if (searchVal) {
