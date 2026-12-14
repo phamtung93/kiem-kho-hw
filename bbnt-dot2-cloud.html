@@ -4192,6 +4192,9 @@ function init() {
       setGlobalBusy(true, `Đang đóng dấu & tải ảnh (0/${files.length})...`);
       showToast('Đang đóng dấu & tải ảnh...', `Xử lý ${files.length} ảnh`, true);
       try {
+        if (!fbDb || !currentUserEmail) {
+          throw new Error('Mất kết nối Cloud hoặc hết phiên đăng nhập, vui lòng tải lại trang');
+        }
         const photosCol = fbDb.collection('dot2_checks').doc(key).collection('photos');
         let idx = 0;
         for (const f of files) {
@@ -4220,7 +4223,10 @@ function init() {
         await loadBoxPhotos(key);
         if (checkState[key] && checkState[key].status !== 'MISSING') syncBoxToGoogleSheet(key);
       } catch (e) {
-        showToast('Lỗi lưu ảnh', e.message || String(e), false);
+        const errMsg = (e && (e.code || e.message)) ? `${e.code ? '[' + e.code + '] ' : ''}${e.message || e}` : String(e);
+        const fInfo = files && files[0] ? `${files[0].name || 'photo'} (${files[0].type || 'unknown'}, ${(files[0].size / 1048576).toFixed(2)}MB)` : '';
+        showToast('Lỗi lưu ảnh', errMsg, false);
+        alert(`Lỗi lưu ảnh (v14.12-ios):\n${errMsg}\nFile: ${fInfo}\nNếu mở trong Zalo/Messenger, hãy copy link mở bằng Safari.`);
       } finally {
         setGlobalBusy(false);
       }
