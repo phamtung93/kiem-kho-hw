@@ -4004,25 +4004,43 @@ function init() {
       ov.addEventListener('pointercancel', endDrag);
     }
 
-    async function loadBitmapForCanvas(file) {
+    async function loadBitmapForCanvas(file, maxHint = 1024) {
       if (typeof createImageBitmap === 'function') {
         try {
+          // Try downscaling during decode (prevents 48MP 195MB RAM spike on iPhone 16 Pro Max)
+          const bmp = await createImageBitmap(file, { resizeWidth: maxHint, resizeQuality: 'medium' });
+          if (bmp && bmp.width > 0 && bmp.height > 0) {
+            return { src: bmp, w: bmp.width, h: bmp.height, cleanup: () => { try { bmp.close(); } catch (e) {} } };
+          }
+        } catch (e) {}
+        try {
           const bmp = await createImageBitmap(file);
-          return { src: bmp, w: bmp.width, h: bmp.height, cleanup: () => { try { bmp.close(); } catch (e) {} } };
+          if (bmp && bmp.width > 0 && bmp.height > 0) {
+            return { src: bmp, w: bmp.width, h: bmp.height, cleanup: () => { try { bmp.close(); } catch (e) {} } };
+          }
         } catch (e) {}
       }
       return await new Promise((resolve, reject) => {
         const url = URL.createObjectURL(file);
         const img = new Image();
-        img.onload = () => resolve({
-          src: img,
-          w: img.naturalWidth || img.width,
-          h: img.naturalHeight || img.height,
-          cleanup: () => { try { URL.revokeObjectURL(url); } catch (e) {} }
-        });
+        img.onload = () => {
+          const w = img.naturalWidth || img.width;
+          const h = img.naturalHeight || img.height;
+          if (!w || !h) {
+            try { URL.revokeObjectURL(url); } catch (e) {}
+            reject(new Error('[Giải mã] Ảnh có kích thước 0px'));
+            return;
+          }
+          resolve({
+            src: img,
+            w,
+            h,
+            cleanup: () => { try { URL.revokeObjectURL(url); } catch (e) {} }
+          });
+        };
         img.onerror = () => {
           try { URL.revokeObjectURL(url); } catch (e) {}
-          reject(new Error('Không giải mã được định dạng ảnh (nếu là HEIC/Live Photo hãy chụp lại bằng camera hoặc chọn JPEG)'));
+          reject(new Error('[Giải mã] Không đọc được định dạng ảnh (nếu mở bằng Zalo/in-app browser hãy mở bằng Safari, hoặc chụp trực tiếp bằng nút Chụp)'));
         };
         img.src = url;
       });
@@ -4114,11 +4132,12 @@ function init() {
       });
     }
 
-    async function bakeWatermarkToJpegDataUrl(file, stampCfg, maxDim = 1280, quality = 0.80) {
-      const loaded = await loadBitmapForCanvas(file);
+    async function bakeWatermarkToJpegDataUrl(file, stampCfg, maxDim = 1024, quality = 0.76) {
+      const loaded = await loadBitmapForCanvas(file, maxDim);
       try {
         let targetMax = maxDim;
-        for (let attempt = 0; attempt < 3; attempt++) {
+        let lastErr = '';
+        for (let attempt = 0; attempt < 4; attempt++) {
           let w = loaded.w, h = loaded.h;
           if (w > targetMax || h > targetMax) {
             if (w >= h) { h = Math.round(h * targetMax / w); w = targetMax; }
@@ -4128,22 +4147,38 @@ function init() {
           canvas.width = w;
           canvas.height = h;
           const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            lastErr = '[Canvas] Không khởi tạo được context 2D';
+            targetMax = Math.round(targetMax * 0.7);
+            continue;
+          }
           ctx.drawImage(loaded.src, 0, 0, w, h);
           drawStampOnCanvas(ctx, w, h, stampCfg);
 
           let q = quality;
-          let dataUrl = canvas.toDataURL('image/jpeg', q);
-          while (dataUrl.length > 720000 && q > 0.45) {
-            q = Math.round((q - 0.1) * 100) / 100;
+          let dataUrl = '';
+          try {
             dataUrl = canvas.toDataURL('image/jpeg', q);
+            while (dataUrl && dataUrl.startsWith('data:image/jpeg') && dataUrl.length > 560000 && q > 0.35) {
+              q = Math.round((q - 0.1) * 100) / 100;
+              dataUrl = canvas.toDataURL('image/jpeg', q);
+            }
+          } catch (e) {
+            lastErr = '[Nén Canvas] ' + (e.message || String(e));
           }
           canvas.width = 0;
           canvas.height = 0;
-          if (dataUrl.length <= 750000 || attempt === 2) {
+          if (dataUrl && dataUrl.startsWith('data:image/jpeg') && dataUrl.length > 500 && dataUrl.length <= 650000) {
             return dataUrl;
+          }
+          if (!dataUrl || !dataUrl.startsWith('data:image/jpeg') || dataUrl.length <= 500) {
+            lastErr = lastErr || '[Nén Canvas] Trình duyệt trả về ảnh rỗng (quá tải RAM)';
+          } else {
+            lastErr = `[Nén Canvas] Ảnh vẫn nặng (${Math.round(dataUrl.length / 1024)}KB)`;
           }
           targetMax = Math.round(targetMax * 0.72);
         }
+        throw new Error(lastErr || '[Nén Canvas] Không thể nén ảnh xuống dưới giới hạn');
       } finally {
         loaded.cleanup();
       }
@@ -4162,7 +4197,7 @@ function init() {
         for (const f of files) {
           idx++;
           setGlobalBusy(true, `Đang tải ảnh lên Cloud (${idx}/${files.length})...`);
-          const dataUrl = await bakeWatermarkToJpegDataUrl(f, st, 1280, 0.80);
+          const dataUrl = await bakeWatermarkToJpegDataUrl(f, st, 1024, 0.76);
           await photosCol.add({
             dataUrl,
             note: st.note || '',
