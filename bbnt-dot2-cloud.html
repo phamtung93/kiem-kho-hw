@@ -197,8 +197,9 @@
           </button>
         </div>
 
-        <button id="btnUserMgmt" onclick="openUserMgmtModal()" class="hidden w-8 h-8 bg-slate-800 hover:bg-indigo-700 border border-slate-700 text-indigo-300 hover:text-white rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Quản lý Phân quyền User">
+        <button id="btnUserMgmt" onclick="openUserMgmtModal()" class="hidden relative w-8 h-8 bg-slate-800 hover:bg-indigo-700 border border-slate-700 text-indigo-300 hover:text-white rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Quản lý Phân quyền User">
           <i class="fa-solid fa-users-gear"></i>
+          <span id="pendingUsersBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
         </button>
         <button onclick="openExportModal()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Xuất Báo Cáo / Excel">
           <i class="fa-solid fa-file-export"></i>
@@ -347,6 +348,15 @@
           <span id="activeFilterBadge" class="hidden"></span>
         </div>
       </div>
+    </div>
+
+    <!-- Thông báo Admin khi có nhân sự mới chờ cấp quyền -->
+    <div id="adminPendingBanner" onclick="openUserMgmtModal()" class="hidden cursor-pointer bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded-xl px-3 py-2 text-xs text-rose-900 flex items-center justify-between gap-2 shadow-sm no-print">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shrink-0 animate-pulse"><i class="fa-solid fa-user-clock text-[11px]"></i></span>
+        <span id="adminPendingText" class="font-bold truncate">Có nhân sự mới đang chờ cấp quyền</span>
+      </div>
+      <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold shrink-0">Cấp quyền ngay</span>
     </div>
 
     <!-- Ghi chú nguồn map dữ liệu (Nguồn HCM) -->
@@ -810,6 +820,30 @@
     </div>
   </div>
 
+  <!-- PENDING APPROVAL OVERLAY (Khóa xem dữ liệu khi chưa được Admin cấp quyền) -->
+  <div id="pendingApprovalOverlay" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[95] flex items-center justify-center p-4 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 text-center space-y-3 border border-slate-200">
+      <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-xl">
+        <i class="fa-solid fa-user-lock"></i>
+      </div>
+      <h2 class="text-base font-extrabold text-slate-900">Tài khoản đang chờ cấp quyền</h2>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Tài khoản <b id="pendingUserEmailText" class="font-mono text-slate-900">—</b> vừa đăng nhập thành công nhưng <b>chưa được Admin phân quyền</b> nên chưa thể xem hoặc kiểm kê dữ liệu.
+      </p>
+      <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+        <i class="fa-solid fa-circle-info mr-1"></i>Hệ thống đã tự đưa email của bạn vào danh sách chờ và báo cho Admin. Khi Admin cấp quyền, màn hình này sẽ <b>tự động mở khóa</b>.
+      </div>
+      <div class="flex items-center justify-center gap-2 pt-1">
+        <button type="button" onclick="location.reload()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold">
+          <i class="fa-solid fa-rotate mr-1"></i>Kiểm tra lại quyền
+        </button>
+        <button type="button" onclick="logoutAuth()" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-semibold">
+          <i class="fa-solid fa-right-from-bracket mr-1"></i>Đăng xuất
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- PHOTO LIGHTBOX PREVIEW MODAL -->
   <div id="photoPreviewModal" onclick="this.classList.add('hidden')" class="fixed inset-0 bg-black/90 z-[80] flex items-center justify-center p-4 hidden no-print">
     <img id="photoPreviewImg" src="" alt="Preview" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl object-contain">
@@ -1061,18 +1095,77 @@
       });
     }
 
+    let unsubscribeSelfRole = null;
+    let unsubscribePendingUsers = null;
+
+    function startPendingUsersListener() {
+      if (!fbDb || currentUserRole !== 'admin' || unsubscribePendingUsers) return;
+      let prevPendingCount = -1;
+      unsubscribePendingUsers = fbDb.collection('users').where('role', '==', 'pending').onSnapshot((snap) => {
+        const pendingEmails = [];
+        snap.forEach(doc => pendingEmails.push(doc.id));
+        const cnt = pendingEmails.length;
+        const badge = document.getElementById('pendingUsersBadge');
+        if (badge) {
+          badge.innerText = cnt > 9 ? '9+' : String(cnt);
+          badge.classList.toggle('hidden', cnt === 0);
+        }
+        const banner = document.getElementById('adminPendingBanner');
+        const txt = document.getElementById('adminPendingText');
+        if (banner && txt) {
+          banner.classList.toggle('hidden', cnt === 0);
+          if (cnt > 0) {
+            txt.innerText = `Có ${cnt} nhân sự mới chờ cấp quyền: ${pendingEmails.slice(0, 3).join(', ')}${cnt > 3 ? '...' : ''}`;
+          }
+        }
+        if (cnt > 0 && prevPendingCount !== -1 && cnt > prevPendingCount) {
+          showToast('Nhân sự mới chờ duyệt', `${pendingEmails[pendingEmails.length - 1]} vừa đăng nhập — bấm icon Phân quyền để duyệt`, true);
+        }
+        prevPendingCount = cnt;
+      }, () => {});
+    }
+
     async function onFirebaseSignedIn(user) {
       currentUserEmail = (user.email || '').toLowerCase();
       // 1. Lấy phân quyền từ collection users/{email}
       try {
         const uDoc = await fbDb.collection('users').doc(currentUserEmail).get();
-        if (uDoc.exists && uDoc.data().role) {
-          currentUserRole = String(uDoc.data().role).toLowerCase();
+        const roleVal = uDoc.exists && uDoc.data().role ? String(uDoc.data().role).toLowerCase() : '';
+        if (roleVal && roleVal !== 'pending') {
+          currentUserRole = roleVal;
         } else {
-          currentUserRole = 'viewer';
+          currentUserRole = 'pending';
+          try {
+            await fbDb.collection('users').doc(currentUserEmail).set({
+              role: 'pending',
+              email: currentUserEmail,
+              requestedAt: firebase.firestore.FieldValue.serverTimestamp(),
+              lastSeenAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+          } catch (regErr) {}
         }
       } catch (e) {
-        currentUserRole = 'viewer';
+        currentUserRole = 'pending';
+      }
+
+      if (currentUserRole === 'pending') {
+        const authOv = document.getElementById('authGateOverlay');
+        if (authOv) authOv.classList.add('hidden');
+        const pendOv = document.getElementById('pendingApprovalOverlay');
+        const pendTxt = document.getElementById('pendingUserEmailText');
+        if (pendTxt) pendTxt.innerText = currentUserEmail;
+        if (pendOv) pendOv.classList.remove('hidden');
+        // Lắng nghe realtime: ngay khi Admin đổi role từ 'pending' sang quyền thật -> tự mở khóa
+        if (unsubscribeSelfRole) unsubscribeSelfRole();
+        unsubscribeSelfRole = fbDb.collection('users').doc(currentUserEmail).onSnapshot((doc) => {
+          const r = doc.exists && doc.data().role ? String(doc.data().role).toLowerCase() : 'pending';
+          if (r && r !== 'pending') {
+            if (unsubscribeSelfRole) { unsubscribeSelfRole(); unsubscribeSelfRole = null; }
+            if (pendOv) pendOv.classList.add('hidden');
+            onFirebaseSignedIn(user);
+          }
+        });
+        return;
       }
 
       // 2. Lấy khóa giải mã dữ liệu từ Firestore dot2_config/app
@@ -1092,6 +1185,7 @@
       applyCategoryVisibilityUI();
       setupStickyBarObserver();
       startConfigRealtimeListener();
+      startPendingUsersListener();
       startRealtimeChecksListener();
 
       if (!_appStarted) {
@@ -1538,21 +1632,34 @@
       try {
         const snap = await fbDb.collection('users').get();
         const rows = [];
-        snap.forEach(doc => rows.push({ email: doc.id, role: (doc.data() && doc.data().role) || 'viewer' }));
-        rows.sort((a, b) => a.email.localeCompare(b.email));
+        snap.forEach(doc => rows.push({ email: doc.id, role: (doc.data() && doc.data().role) || 'pending' }));
+        rows.sort((a, b) => {
+          if (a.role === 'pending' && b.role !== 'pending') return -1;
+          if (a.role !== 'pending' && b.role === 'pending') return 1;
+          return a.email.localeCompare(b.email);
+        });
         if (rows.length === 0) {
           tbody.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400">Chưa có user nào</td></tr>';
           return;
         }
-        tbody.innerHTML = rows.map(u => `
-          <tr>
-            <td class="px-3 py-2 font-mono text-[11px] break-all">${escapeHtml(u.email)}</td>
+        tbody.innerHTML = rows.map(u => {
+          const isPend = u.role === 'pending';
+          return `
+          <tr class="${isPend ? 'bg-amber-50/90' : ''}">
+            <td class="px-3 py-2 font-mono text-[11px] break-all">
+              ${escapeHtml(u.email)}
+              ${isPend ? '<span class="ml-1 px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[9px] font-bold">Chờ duyệt</span>' : ''}
+            </td>
             <td class="px-3 py-2">
-              <select onchange="updateUserRole('${escapeHtml(u.email)}', this.value)" class="px-2 py-1 border border-slate-300 rounded text-[11px] font-semibold bg-white">
-                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>admin</option>
-                <option value="checker" ${u.role === 'checker' ? 'selected' : ''}>checker</option>
-                <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>viewer</option>
-              </select>
+              <div class="flex items-center gap-1">
+                <select onchange="updateUserRole('${escapeHtml(u.email)}', this.value)" class="px-2 py-1 border ${isPend ? 'border-amber-400 bg-white' : 'border-slate-300 bg-white'} rounded text-[11px] font-semibold">
+                  ${isPend ? '<option value="pending" selected>Chờ duyệt</option>' : ''}
+                  <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>admin</option>
+                  <option value="checker" ${u.role === 'checker' ? 'selected' : ''}>checker</option>
+                  <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>viewer</option>
+                </select>
+                ${isPend ? `<button type="button" onclick="updateUserRole('${escapeHtml(u.email)}', 'checker').then(() => loadUsersList())" class="px-1.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold shrink-0" title="Duyệt nhanh Kiểm kê">Duyệt</button>` : ''}
+              </div>
             </td>
             <td class="px-3 py-2 text-right">
               ${u.email === currentUserEmail ? '<span class="text-[10px] text-slate-400">Bạn</span>' : `
@@ -1562,7 +1669,8 @@
               `}
             </td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
       } catch (e) {
         tbody.innerHTML = `<tr><td colspan="3" class="px-3 py-4 text-center text-rose-600">${escapeHtml(e.message)}</td></tr>`;
       }
@@ -1610,6 +1718,8 @@
     async function logoutAuth() {
       if (currentOpenModalKey) await releaseEditLock(currentOpenModalKey);
       if (unsubscribeChecks) { unsubscribeChecks(); unsubscribeChecks = null; }
+      if (unsubscribeSelfRole) { unsubscribeSelfRole(); unsubscribeSelfRole = null; }
+      if (unsubscribePendingUsers) { unsubscribePendingUsers(); unsubscribePendingUsers = null; }
       if (fbAuth) { try { await fbAuth.signOut(); } catch (e) {} }
       location.reload();
     }
