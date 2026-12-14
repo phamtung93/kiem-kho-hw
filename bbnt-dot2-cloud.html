@@ -473,6 +473,10 @@
         <p class="text-slate-600 leading-relaxed">
           Mọi kết quả kiểm <b>[ĐẠT]</b>, <b>[BẤT THƯỜNG]</b> và các ghi chú thực địa của 564 kiện hàng sẽ bị xóa hoàn toàn về trạng thái <b>[CHƯA KIỂM]</b>.
         </p>
+        <label id="resetCloudWrap" class="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-950 cursor-pointer">
+          <input type="checkbox" id="resetCloudCheckbox" class="mt-0.5 rounded border-amber-400 text-rose-600 focus:ring-rose-500">
+          <span><b>Xóa sạch dữ liệu test trên Cloud (Admin):</b> Xóa toàn bộ check trên Firestore, toàn bộ ảnh đã chụp và gửi lệnh xóa dữ liệu về Google Sheet.</span>
+        </label>
         <p class="text-[11px] text-slate-500 italic bg-slate-50 p-2 rounded-lg border border-slate-200">
           💡 Mẹo: Bạn có thể bấm <b>"Xuất Báo Cáo"</b> tải file Excel lưu lại trước khi thực hiện reset nếu cần.
         </p>
@@ -812,6 +816,63 @@
     <button onclick="document.getElementById('photoPreviewModal').classList.add('hidden')" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center text-lg hover:bg-white/30">
       <i class="fa-solid fa-xmark"></i>
     </button>
+  </div>
+
+  <!-- PHOTO TIMESTAMP WATERMARK EDITOR MODAL -->
+  <div id="photoStampModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-[85] flex items-center justify-center p-2 sm:p-4 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[95vh]">
+      <div class="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="min-w-0">
+          <h3 class="font-bold text-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-stamp text-amber-400"></i>
+            <span>Đóng dấu Timestamp &amp; Lưu ảnh</span>
+          </h3>
+          <p id="stampModalSub" class="text-[11px] text-slate-300 truncate">Kéo khung chữ để đổi vị trí · mặc định góc dưới trái</p>
+        </div>
+        <button type="button" onclick="closePhotoStampModal()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-3 bg-slate-950 flex items-center justify-center overflow-hidden">
+        <div id="stampStage" class="relative inline-block max-w-full max-h-[52vh] select-none touch-none overflow-hidden rounded-lg bg-black">
+          <img id="stampPreviewImg" src="" alt="Stamp Preview" class="max-w-full max-h-[52vh] block pointer-events-none select-none">
+          <div id="stampOverlay"
+               class="absolute cursor-move select-none rounded px-2 py-1 text-white shadow-lg border border-white/25"
+               style="background:rgba(15,23,42,0.75); left:2%; bottom:2%; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; line-height:1.25; max-width:92%;">
+            <div id="stampLine1" class="font-bold text-amber-300 truncate">BOX: —</div>
+            <div id="stampLine2" class="text-white/95 truncate">—</div>
+            <div id="stampLine3" class="text-sky-200 truncate hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 space-y-2.5 bg-slate-50 border-t border-slate-200 text-xs">
+        <div>
+          <input type="text" id="stampNoteInput" oninput="updateStampPreviewText()"
+                 placeholder="Ghi chú thêm trên ảnh (tuỳ chọn: vd Móp thùng, thiếu 1 sợi...)"
+                 class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-1">
+            <span class="text-[11px] font-semibold text-slate-600 shrink-0">Cỡ chữ:</span>
+            <input type="range" id="stampSizeRange" min="0.7" max="1.8" step="0.1" value="1.0" oninput="updateStampSize(this.value)" class="flex-1 accent-blue-600">
+            <span id="stampSizeVal" class="font-mono text-[11px] font-bold text-slate-700 w-8 text-right">1.0x</span>
+          </div>
+          <button type="button" onclick="resetStampPosition()" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[11px] font-semibold text-slate-700 shrink-0">
+            <i class="fa-solid fa-arrows-to-dot mr-1"></i>Góc dưới trái
+          </button>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closePhotoStampModal()" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-semibold">
+            Hủy
+          </button>
+          <button type="button" id="stampConfirmBtn" onclick="confirmAndUploadStampedPhotos()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-cloud-arrow-up"></i><span>Lưu &amp; Tải lên</span>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Hidden file inputs for OCR & Box Photos -->
@@ -1750,7 +1811,51 @@
       document.getElementById('resetModal').classList.add('hidden');
     }
 
-    function confirmResetChecklist() {
+    async function confirmResetChecklist() {
+      const clearCloud = document.getElementById('resetCloudCheckbox') && document.getElementById('resetCloudCheckbox').checked;
+      if (clearCloud) {
+        if (currentUserRole !== 'admin') {
+          showToast('Không đủ quyền', 'Chỉ Admin mới được xóa dữ liệu Cloud', false);
+          return;
+        }
+        closeResetModal();
+        setGlobalBusy(true, 'Đang xóa dữ liệu test trên Cloud...');
+        try {
+          if (fbDb) {
+            const snap = await fbDb.collection('dot2_checks').get();
+            let done = 0;
+            for (const doc of snap.docs) {
+              const pSnap = await doc.ref.collection('photos').get();
+              if (!pSnap.empty) {
+                const pBatch = fbDb.batch();
+                pSnap.docs.forEach(pd => pBatch.delete(pd.ref));
+                await pBatch.commit();
+              }
+              await doc.ref.delete();
+              done++;
+              if (done % 10 === 0) setGlobalBusy(true, `Đang xóa Cloud (${done}/${snap.size})...`);
+            }
+          }
+          const webhookUrl = (window.googleSheetWebhookUrl || '').trim();
+          if (webhookUrl) {
+            try {
+              await fetch(webhookUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ secret: 'ftel_dot2_power_sync_2026', action: 'clear_all' })
+              });
+            } catch (e) {}
+          }
+        } catch (e) {
+          showToast('Lỗi xóa Cloud', e.message || String(e), false);
+          setGlobalBusy(false);
+          return;
+        } finally {
+          setGlobalBusy(false);
+        }
+      }
+
       undoStack = [];
       redoStack = [];
       checkState = {};
@@ -1761,9 +1866,10 @@
       } catch (e) {}
       saveState();
       renderCases();
+      updateStats();
       closeResetModal();
       updateUndoRedoButtons();
-      showToast('Đã Đặt Lại', 'Toàn bộ danh sách đã đưa về Chưa Kiểm', true);
+      showToast('Đã Đặt Lại', clearCloud ? 'Đã xóa sạch dữ liệu Local + Cloud + Ảnh!' : 'Toàn bộ danh sách trên máy đã đưa về Chưa Kiểm', true);
     }
 
 function init() {
@@ -3493,25 +3599,242 @@ function init() {
       inp.click();
     }
 
-    async function handleBoxPhotoFiles(key, fileList) {
+    let pendingStampState = null;
+
+    function formatStampNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+    }
+
+    function handleBoxPhotoFiles(key, fileList) {
       if (!fileList || fileList.length === 0) return;
-      const remaining = 19 - currentModalPhotos.length; // < 20 bức (tối đa 19 hoặc 20)
+      const remaining = 20 - currentModalPhotos.length;
       if (remaining <= 0) {
-        showToast('Giới hạn ảnh', 'Số lượng ảnh mỗi box phải dưới 20 bức (tối đa 19 ảnh)', false);
+        showToast('Giới hạn ảnh', 'Tối đa 20 ảnh cho mỗi Box', false);
         return;
       }
       const files = Array.from(fileList).slice(0, remaining);
-      setGlobalBusy(true, `Đang xử lý ảnh (0/${files.length})...`);
-      showToast('Đang nén & tải ảnh...', `Xử lý ${files.length} ảnh`, true);
+      const c = RAW_CASES.find(x => getCaseKey(x) === key) || {};
+      const boxLabel = c.box_name || key;
+      const siteLabel = (c.station || '').trim();
+      const who = (currentUserEmail || 'user').split('@')[0];
+      const ts = formatStampNow();
+
+      pendingStampState = {
+        key,
+        files,
+        boxLabel,
+        siteLabel,
+        who,
+        ts,
+        scale: 1.0,
+        // normalized position of top-left of overlay box inside stage (null = default bottom-left)
+        xRatio: null,
+        yRatio: null
+      };
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        document.getElementById('stampPreviewImg').src = ev.target.result;
+        document.getElementById('stampNoteInput').value = '';
+        document.getElementById('stampSizeRange').value = '1.0';
+        document.getElementById('stampSizeVal').innerText = '1.0x';
+        document.getElementById('stampModalSub').innerText = files.length > 1
+          ? `Áp dụng cho ${files.length} ảnh · Kéo khung chữ để đổi vị trí`
+          : 'Kéo khung chữ để đổi vị trí · mặc định góc dưới trái';
+        document.getElementById('stampConfirmBtn').innerHTML = files.length > 1
+          ? `<i class="fa-solid fa-cloud-arrow-up"></i><span>Áp dụng &amp; Tải ${files.length} ảnh</span>`
+          : '<i class="fa-solid fa-cloud-arrow-up"></i><span>Lưu &amp; Tải lên</span>';
+        resetStampPosition();
+        updateStampPreviewText();
+        initStampDrag();
+        document.getElementById('photoStampModal').classList.remove('hidden');
+      };
+      reader.readAsDataURL(files[0]);
+    }
+
+    function closePhotoStampModal() {
+      document.getElementById('photoStampModal').classList.add('hidden');
+      pendingStampState = null;
+    }
+
+    function resetStampPosition() {
+      const ov = document.getElementById('stampOverlay');
+      if (!ov) return;
+      ov.style.top = '';
+      ov.style.right = '';
+      ov.style.left = '2%';
+      ov.style.bottom = '2%';
+      if (pendingStampState) {
+        pendingStampState.xRatio = null;
+        pendingStampState.yRatio = null;
+      }
+    }
+
+    function updateStampSize(val) {
+      const s = Number(val || 1.0);
+      if (pendingStampState) pendingStampState.scale = s;
+      const valEl = document.getElementById('stampSizeVal');
+      if (valEl) valEl.innerText = s.toFixed(1) + 'x';
+      const ov = document.getElementById('stampOverlay');
+      if (ov) ov.style.fontSize = Math.round(10 * s) + 'px';
+    }
+
+    function updateStampPreviewText() {
+      if (!pendingStampState) return;
+      const l1 = document.getElementById('stampLine1');
+      const l2 = document.getElementById('stampLine2');
+      const l3 = document.getElementById('stampLine3');
+      const note = (document.getElementById('stampNoteInput').value || '').trim();
+      if (l1) l1.innerText = `BOX: ${pendingStampState.boxLabel}${pendingStampState.siteLabel ? ' · ' + pendingStampState.siteLabel : ''}`;
+      if (l2) l2.innerText = `${pendingStampState.ts} · ${pendingStampState.who}`;
+      if (l3) {
+        if (note) {
+          l3.innerText = `Note: ${note}`;
+          l3.classList.remove('hidden');
+        } else {
+          l3.classList.add('hidden');
+        }
+      }
+    }
+
+    let _stampDragBound = false;
+    function initStampDrag() {
+      if (_stampDragBound) return;
+      const stage = document.getElementById('stampStage');
+      const ov = document.getElementById('stampOverlay');
+      if (!stage || !ov) return;
+      _stampDragBound = true;
+      let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      ov.addEventListener('pointerdown', (e) => {
+        dragging = true;
+        ov.setPointerCapture(e.pointerId);
+        const sRect = stage.getBoundingClientRect();
+        const oRect = ov.getBoundingClientRect();
+        origLeft = oRect.left - sRect.left;
+        origTop = oRect.top - sRect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        ov.style.bottom = '';
+        ov.style.left = origLeft + 'px';
+        ov.style.top = origTop + 'px';
+      });
+
+      ov.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const sRect = stage.getBoundingClientRect();
+        const oRect = ov.getBoundingClientRect();
+        const maxLeft = Math.max(0, sRect.width - oRect.width);
+        const maxTop = Math.max(0, sRect.height - oRect.height);
+        const nextLeft = Math.min(maxLeft, Math.max(0, origLeft + (e.clientX - startX)));
+        const nextTop = Math.min(maxTop, Math.max(0, origTop + (e.clientY - startY)));
+        ov.style.left = nextLeft + 'px';
+        ov.style.top = nextTop + 'px';
+        if (pendingStampState && sRect.width > 0 && sRect.height > 0) {
+          pendingStampState.xRatio = nextLeft / sRect.width;
+          pendingStampState.yRatio = nextTop / sRect.height;
+        }
+      });
+
+      const endDrag = () => { dragging = false; };
+      ov.addEventListener('pointerup', endDrag);
+      ov.addEventListener('pointercancel', endDrag);
+    }
+
+    function bakeWatermarkToJpegDataUrl(file, stampCfg, maxDim = 1600, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('File không phải ảnh hợp lệ'));
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+              else { w = Math.round(w * maxDim / h); h = maxDim; }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+
+            // Draw compact timestamp watermark
+            const lines = [
+              { text: `BOX: ${stampCfg.boxLabel}${stampCfg.siteLabel ? ' · ' + stampCfg.siteLabel : ''}`, color: '#fcd34d', bold: true },
+              { text: `${stampCfg.ts} · ${stampCfg.who}`, color: '#ffffff', bold: false }
+            ];
+            if (stampCfg.note) lines.push({ text: `Note: ${stampCfg.note}`, color: '#bae6fd', bold: false });
+
+            const fontSize = Math.max(12, Math.round((w / 55) * (stampCfg.scale || 1.0)));
+            const lineH = Math.round(fontSize * 1.32);
+            const padX = Math.round(fontSize * 0.65);
+            const padY = Math.round(fontSize * 0.45);
+
+            ctx.textBaseline = 'top';
+            let maxTextW = 0;
+            lines.forEach(l => {
+              ctx.font = `${l.bold ? 'bold ' : ''}${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+              const tw = ctx.measureText(l.text).width;
+              if (tw > maxTextW) maxTextW = tw;
+            });
+
+            const boxW = Math.min(w - 16, Math.round(maxTextW + padX * 2));
+            const boxH = Math.round(lines.length * lineH + padY * 2);
+            let bx = Math.round(w * 0.02);
+            let by = Math.round(h - boxH - h * 0.02);
+            if (stampCfg.xRatio !== null && stampCfg.yRatio !== null) {
+              bx = Math.min(Math.max(4, Math.round(stampCfg.xRatio * w)), Math.max(4, w - boxW - 4));
+              by = Math.min(Math.max(4, Math.round(stampCfg.yRatio * h)), Math.max(4, h - boxH - 4));
+            }
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.74)';
+            ctx.beginPath();
+            if (ctx.roundRect) ctx.roundRect(bx, by, boxW, boxH, Math.round(fontSize * 0.45));
+            else ctx.rect(bx, by, boxW, boxH);
+            ctx.fill();
+
+            lines.forEach((l, i) => {
+              ctx.font = `${l.bold ? 'bold ' : ''}${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+              ctx.fillStyle = l.color;
+              ctx.fillText(l.text, bx + padX, by + padY + i * lineH, boxW - padX * 2);
+            });
+
+            let q = quality;
+            let dataUrl = canvas.toDataURL('image/jpeg', q);
+            while (dataUrl.length > 780000 && q > 0.52) {
+              q = Math.round((q - 0.1) * 100) / 100;
+              dataUrl = canvas.toDataURL('image/jpeg', q);
+            }
+            resolve(dataUrl);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function confirmAndUploadStampedPhotos() {
+      if (!pendingStampState) return;
+      const st = { ...pendingStampState, note: (document.getElementById('stampNoteInput').value || '').trim() };
+      closePhotoStampModal();
+      const { key, files } = st;
+      setGlobalBusy(true, `Đang đóng dấu & tải ảnh (0/${files.length})...`);
+      showToast('Đang đóng dấu & tải ảnh...', `Xử lý ${files.length} ảnh`, true);
       try {
         const photosCol = fbDb.collection('dot2_checks').doc(key).collection('photos');
         let idx = 0;
         for (const f of files) {
           idx++;
           setGlobalBusy(true, `Đang tải ảnh lên Cloud (${idx}/${files.length})...`);
-          const dataUrl = await compressImageToJpegDataUrl(f, 1600, 0.82);
+          const dataUrl = await bakeWatermarkToJpegDataUrl(f, st, 1600, 0.82);
           await photosCol.add({
             dataUrl,
+            note: st.note || '',
+            stampedAt: st.ts,
             uploadedBy: currentUserEmail,
             uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
@@ -3522,7 +3845,7 @@ function init() {
           editingBy: currentUserEmail,
           editingAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
-        showToast('Đã lưu ảnh lên Cloud', `${files.length} ảnh đã được đồng bộ`, true);
+        showToast('Đã lưu ảnh có Timestamp lên Cloud', `${files.length} ảnh đã được đồng bộ`, true);
         await loadBoxPhotos(key);
         if (checkState[key] && checkState[key].status !== 'MISSING') syncBoxToGoogleSheet(key);
       } catch (e) {
