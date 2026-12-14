@@ -1846,6 +1846,10 @@
     }
 
     function openResetModal() {
+      const wrap = document.getElementById('resetCloudWrap');
+      const chk = document.getElementById('resetCloudCheckbox');
+      if (wrap) wrap.classList.toggle('hidden', currentUserRole !== 'admin');
+      if (chk) chk.checked = false;
       document.getElementById('resetModal').classList.remove('hidden');
     }
 
@@ -3429,20 +3433,53 @@ function init() {
       return true;
     }
 
+    const pendingDetailSaves = {};
+    const detailDebounceTimers = {};
+
+    async function flushPendingDetailSaves(key) {
+      if (detailDebounceTimers[key]) {
+        clearTimeout(detailDebounceTimers[key].timer);
+        const pendingPatchFn = detailDebounceTimers[key].patchFn;
+        delete detailDebounceTimers[key];
+        if (pendingPatchFn) await saveBoxDetailsFields(key, pendingPatchFn());
+      }
+      if (pendingDetailSaves[key] && pendingDetailSaves[key].length > 0) {
+        await Promise.allSettled([...pendingDetailSaves[key]]);
+      }
+    }
+
+    function scheduleBoxDetailsSave(key, patchFn, delayMs = 300) {
+      if (detailDebounceTimers[key]) clearTimeout(detailDebounceTimers[key].timer);
+      const timer = setTimeout(() => {
+        delete detailDebounceTimers[key];
+        saveBoxDetailsFields(key, patchFn());
+      }, delayMs);
+      detailDebounceTimers[key] = { timer, patchFn };
+    }
+
     async function saveBoxDetailsFields(key, patch) {
       if (!fbDb) return;
       if (!isBoxEditableByMe(key)) {
         showToast('Không thể chỉnh sửa', 'Box đang được người khác giữ lượt hoặc đã khóa', false);
         return;
       }
+      if (!pendingDetailSaves[key]) pendingDetailSaves[key] = [];
+      const p = (async () => {
+        try {
+          await fbDb.collection('dot2_checks').doc(key).set({
+            ...patch,
+            editingBy: currentUserEmail,
+            editingAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+        } catch (e) {
+          showToast('Lỗi lưu chi tiết', e.message, false);
+        }
+      })();
+      pendingDetailSaves[key].push(p);
       try {
-        await fbDb.collection('dot2_checks').doc(key).set({
-          ...patch,
-          editingBy: currentUserEmail,
-          editingAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
-      } catch (e) {
-        showToast('Lỗi lưu chi tiết', e.message, false);
+        await p;
+      } finally {
+        pendingDetailSaves[key] = (pendingDetailSaves[key] || []).filter(x => x !== p);
       }
     }
 
@@ -3528,7 +3565,8 @@ function init() {
       renderModalPartsAndExtras(key);
     }
 
-    function updatePartActualSn(key, idx, val, plQty) {
+    function updatePartActualSn(key, idx, val, plQty, immediate = true) {
+      if (!isBoxEditableByMe(key)) return;
       const st = checkState[key] || {};
       const partChecks = { ...(st.partChecks || {}) };
       const cur = getNormalizedPartState(partChecks[idx], plQty);
@@ -3536,16 +3574,19 @@ function init() {
       const nextStatus = (snVal && cur.status === 'UNCHECKED') ? 'OK' : cur.status;
       partChecks[idx] = { ...cur, actualSn: snVal, status: nextStatus, present: nextStatus !== 'ISSUE' };
       checkState[key] = { ...st, partChecks };
-      saveBoxDetailsFields(key, { partChecks });
+      if (immediate) saveBoxDetailsFields(key, { partChecks });
+      else scheduleBoxDetailsSave(key, () => ({ partChecks: (checkState[key] && checkState[key].partChecks) || partChecks }));
     }
 
-    function updatePartNote(key, idx, val, plQty) {
+    function updatePartNote(key, idx, val, plQty, immediate = true) {
+      if (!isBoxEditableByMe(key)) return;
       const st = checkState[key] || {};
       const partChecks = { ...(st.partChecks || {}) };
       const cur = getNormalizedPartState(partChecks[idx], plQty);
       partChecks[idx] = { ...cur, note: val.trim() };
       checkState[key] = { ...st, partChecks };
-      saveBoxDetailsFields(key, { partChecks });
+      if (immediate) saveBoxDetailsFields(key, { partChecks });
+      else scheduleBoxDetailsSave(key, () => ({ partChecks: (checkState[key] && checkState[key].partChecks) || partChecks }));
     }
 
     function addExtraItem(key) {
@@ -3558,22 +3599,48 @@ function init() {
       renderModalPartsAndExtras(key);
     }
 
-    function updateExtraItem(key, idx, field, val) {
+    function updateExtraItem(key, idx, field, val, immediate = true) {
+      if (!isBoxEditableByMe(key)) return;
       const st = checkState[key] || {};
       const extraItems = Array.isArray(st.extraItems) ? [...st.extraItems] : [];
       if (!extraItems[idx]) return;
       extraItems[idx] = { ...extraItems[idx], [field]: field === 'qty' ? Number(val || 1) : val };
       checkState[key] = { ...st, extraItems };
-      saveBoxDetailsFields(key, { extraItems });
+      if (immediate) saveBoxDetailsFields(key, { extraItems });
+      else scheduleBoxDetailsSave(key, () => ({ extraItems: (checkState[key] && checkState[key].extraItems) || extraItems }));
     }
 
-    function removeExtraItem(key, idx) {
+    async function removeExtraItem(key, idx) {
       if (!isBoxEditableByMe(key)) return;
       const st = checkState[key] || {};
       const extraItems = Array.isArray(st.extraItems) ? [...st.extraItems] : [];
       extraItems.splice(idx, 1);
       checkState[key] = { ...st, extraItems };
       saveBoxDetailsFields(key, { extraItems });
+      // Re-index EXTRA photos so they don't shift onto the wrong item
+      if (fbDb && currentModalPhotos.some(p => p.scope === 'EXTRA' && Number(p.refIndex) >= idx)) {
+        try {
+          const photosCol = fbDb.collection('dot2_checks').doc(key).collection('photos');
+          const batch = fbDb.batch();
+          currentModalPhotos.forEach(p => {
+            if (p.scope === 'EXTRA') {
+              const ri = Number(p.refIndex);
+              if (ri === idx) {
+                p.scope = 'BOX';
+                p.refIndex = -1;
+                batch.update(photosCol.doc(p.id), { scope: 'BOX', refIndex: -1 });
+              } else if (ri > idx) {
+                p.refIndex = ri - 1;
+                batch.update(photosCol.doc(p.id), { refIndex: ri - 1 });
+              }
+            }
+          });
+          await batch.commit();
+        } catch (e) {
+          console.warn('Re-index EXTRA photos failed:', e);
+        }
+      }
+      renderBoxPhotosGrid(key);
       renderModalPartsAndExtras(key);
     }
 
@@ -3982,11 +4049,12 @@ function init() {
           });
         }
         const newCount = currentModalPhotos.length + files.length;
-        await fbDb.collection('dot2_checks').doc(key).set({
-          photoCount: newCount,
-          editingBy: currentUserEmail,
-          editingAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
+        const metaPatch = { photoCount: newCount };
+        if (currentOpenModalKey === key) {
+          metaPatch.editingBy = currentUserEmail;
+          metaPatch.editingAt = firebase.firestore.FieldValue.serverTimestamp();
+        }
+        await fbDb.collection('dot2_checks').doc(key).set(metaPatch, { merge: true });
         showToast('Đã lưu ảnh có Timestamp lên Cloud', `${files.length} ảnh đã được đồng bộ`, true);
         await loadBoxPhotos(key);
         if (checkState[key] && checkState[key].status !== 'MISSING') syncBoxToGoogleSheet(key);
@@ -4121,7 +4189,7 @@ function init() {
 
                   <div class="flex items-center gap-1.5">
                     <input type="text" id="partSn_${idx}" value="${escapeHtml(pc.actualSn)}" ${editable ? '' : 'disabled'}
-                           onchange="updatePartActualSn('${key}', ${idx}, this.value, ${plQty})"
+                           oninput="updatePartActualSn('${key}', ${idx}, this.value, ${plQty}, false)" onchange="updatePartActualSn('${key}', ${idx}, this.value, ${plQty}, true)"
                            placeholder="Nhập / quét SN thực tế bị sai hoặc thiếu..."
                            class="flex-1 min-w-0 min-h-[38px] px-3 py-1.5 text-xs font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100">
                     ${editable ? `
@@ -4137,7 +4205,7 @@ function init() {
                   </div>
 
                   <input type="text" value="${escapeHtml(pc.note)}" ${editable ? '' : 'disabled'}
-                         onchange="updatePartNote('${key}', ${idx}, this.value, ${plQty})"
+                         oninput="updatePartNote('${key}', ${idx}, this.value, ${plQty}, false)" onchange="updatePartNote('${key}', ${idx}, this.value, ${plQty}, true)"
                          placeholder="Ghi chú sai khác (thiếu món nào, sai SN...)..."
                          class="w-full min-h-[34px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-400 disabled:bg-slate-100">
                   ${renderScopedPhotoStrip(key, 'ISSUE', idx, it.model || it.part_no || ('Mục #' + (idx + 1)), editable)}
@@ -4163,16 +4231,16 @@ function init() {
             <div class="p-3 bg-purple-50/70 border border-purple-200 rounded-xl space-y-2">
               <div class="flex items-center gap-2">
                 <input type="text" value="${escapeHtml(ex.model || '')}" ${editable ? '' : 'disabled'}
-                       onchange="updateExtraItem('${key}', ${i}, 'model', this.value)"
+                       oninput="updateExtraItem('${key}', ${i}, 'model', this.value, false)" onchange="updateExtraItem('${key}', ${i}, 'model', this.value, true)"
                        placeholder="Model / Tên vật tư..." class="flex-1 min-w-0 min-h-[40px] px-3 py-1.5 text-xs sm:text-sm font-semibold bg-white border border-purple-200 rounded-xl">
                 <input type="number" min="1" value="${ex.qty || 1}" ${editable ? '' : 'disabled'}
-                       onchange="updateExtraItem('${key}', ${i}, 'qty', this.value)"
+                       oninput="updateExtraItem('${key}', ${i}, 'qty', this.value, false)" onchange="updateExtraItem('${key}', ${i}, 'qty', this.value, true)"
                        class="w-16 min-h-[40px] px-2 py-1.5 text-xs sm:text-sm font-mono bg-white border border-purple-200 rounded-xl text-center" title="SL">
                 ${editable ? `<button type="button" onclick="removeExtraItem('${key}', ${i})" class="w-10 h-10 shrink-0 text-rose-600 hover:bg-rose-100 rounded-xl flex items-center justify-center"><i class="fa-solid fa-trash text-sm"></i></button>` : ''}
               </div>
               <div class="flex items-center gap-1.5">
                 <input type="text" id="extraSn_${i}" value="${escapeHtml(ex.sn || '')}" ${editable ? '' : 'disabled'}
-                       onchange="updateExtraItem('${key}', ${i}, 'sn', this.value)"
+                       oninput="updateExtraItem('${key}', ${i}, 'sn', this.value, false)" onchange="updateExtraItem('${key}', ${i}, 'sn', this.value, true)"
                        placeholder="Serial Number (SN)..." class="flex-1 min-w-0 min-h-[40px] px-3 py-1.5 text-xs sm:text-sm font-mono bg-white border border-purple-200 rounded-xl">
                 ${editable ? `
                   <button type="button" onclick="openScannerForField(v => { const el=document.getElementById('extraSn_${i}'); if(el){el.value=v; updateExtraItem('${key}', ${i}, 'sn', v);} })"
@@ -4186,7 +4254,7 @@ function init() {
                 ` : ''}
               </div>
               <input type="text" value="${escapeHtml(ex.note || '')}" ${editable ? '' : 'disabled'}
-                     onchange="updateExtraItem('${key}', ${i}, 'note', this.value)"
+                     oninput="updateExtraItem('${key}', ${i}, 'note', this.value, false)" onchange="updateExtraItem('${key}', ${i}, 'note', this.value, true)"
                      placeholder="Ghi chú (dư ngoài PL, tình trạng...)" class="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-purple-200 rounded-xl">
               ${renderScopedPhotoStrip(key, 'EXTRA', i, ex.model || ('Hàng dư #' + (i + 1)), editable)}
             </div>
@@ -4274,12 +4342,13 @@ function init() {
 
     async function submitSmartBoxCheck(key, btnEl) {
       if (!isBoxEditableByMe(key)) return;
-      const outcome = computeSmartBoxOutcome(key);
-      const curNote = (checkState[key] && checkState[key].note) || '';
-      const finalNote = outcome.status === 'ISSUE'
-        ? (outcome.summaryNote || curNote || 'Có sai khác so với BBNT')
-        : curNote;
       await withBtnBusy(btnEl, 'Đang lưu Cloud...', async () => {
+        await flushPendingDetailSaves(key);
+        const outcome = computeSmartBoxOutcome(key);
+        const curNote = (checkState[key] && checkState[key].note) || '';
+        const finalNote = outcome.status === 'ISSUE'
+          ? (outcome.summaryNote || curNote || 'Có sai khác so với BBNT')
+          : curNote;
         await runMutexStatusTransaction(key, outcome.status, finalNote);
       });
     }
