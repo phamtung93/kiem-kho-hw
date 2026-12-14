@@ -3906,6 +3906,14 @@ function init() {
     }
 
     function closePhotoStampModal() {
+      const previewImg = document.getElementById('stampPreviewImg');
+      if (previewImg) {
+        if (previewImg.dataset.objUrl) {
+          try { URL.revokeObjectURL(previewImg.dataset.objUrl); } catch (e) {}
+          delete previewImg.dataset.objUrl;
+        }
+        previewImg.removeAttribute('src');
+      }
       document.getElementById('photoStampModal').classList.add('hidden');
       pendingStampState = null;
     }
@@ -4004,45 +4012,68 @@ function init() {
       ov.addEventListener('pointercancel', endDrag);
     }
 
-    async function loadBitmapForCanvas(file, maxHint = 1024) {
-      if (typeof createImageBitmap === 'function') {
-        try {
-          // Try downscaling during decode (prevents 48MP 195MB RAM spike on iPhone 16 Pro Max)
-          const bmp = await createImageBitmap(file, { resizeWidth: maxHint, resizeQuality: 'medium' });
-          if (bmp && bmp.width > 0 && bmp.height > 0) {
-            return { src: bmp, w: bmp.width, h: bmp.height, cleanup: () => { try { bmp.close(); } catch (e) {} } };
-          }
-        } catch (e) {}
-        try {
-          const bmp = await createImageBitmap(file);
-          if (bmp && bmp.width > 0 && bmp.height > 0) {
-            return { src: bmp, w: bmp.width, h: bmp.height, cleanup: () => { try { bmp.close(); } catch (e) {} } };
-          }
-        } catch (e) {}
-      }
-      return await new Promise((resolve, reject) => {
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => {
-          const w = img.naturalWidth || img.width;
-          const h = img.naturalHeight || img.height;
-          if (!w || !h) {
+    async function loadBitmapForCanvas(file) {
+      try {
+        return await new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            const w = img.naturalWidth || img.width;
+            const h = img.naturalHeight || img.height;
+            if (!w || !h) {
+              try { URL.revokeObjectURL(url); } catch (e) {}
+              reject(new Error('[Giải mã] Ảnh có kích thước 0px'));
+              return;
+            }
+            resolve({
+              src: img,
+              w,
+              h,
+              cleanup: () => {
+                try { img.removeAttribute('src'); } catch (e) {}
+                try { URL.revokeObjectURL(url); } catch (e) {}
+              }
+            });
+          };
+          img.onerror = () => {
             try { URL.revokeObjectURL(url); } catch (e) {}
-            reject(new Error('[Giải mã] Ảnh có kích thước 0px'));
+            reject(new Error('IMG_ERR'));
+          };
+          img.src = url;
+        });
+      } catch (err) {
+        if (typeof createImageBitmap === 'function') {
+          try {
+            const bmp = await createImageBitmap(file);
+            if (bmp && bmp.width > 0 && bmp.height > 0) {
+              return { src: bmp, w: bmp.width, h: bmp.height, cleanup: () => { try { bmp.close(); } catch (e) {} } };
+            }
+          } catch (e) {}
+        }
+        throw new Error('[Giải mã] Không đọc được định dạng ảnh (nếu mở bằng Zalo/in-app browser hãy mở bằng Safari)');
+      }
+    }
+
+    function canvasToJpegDataUrlSafe(canvas, q) {
+      return new Promise((resolve) => {
+        if (typeof canvas.toBlob === 'function') {
+          try {
+            canvas.toBlob((blob) => {
+              if (blob && blob.size > 200) {
+                const fr = new FileReader();
+                fr.onload = () => resolve(typeof fr.result === 'string' ? fr.result : '');
+                fr.onerror = () => {
+                  try { resolve(canvas.toDataURL('image/jpeg', q)); } catch (e) { resolve(''); }
+                };
+                fr.readAsDataURL(blob);
+                return;
+              }
+              try { resolve(canvas.toDataURL('image/jpeg', q)); } catch (e) { resolve(''); }
+            }, 'image/jpeg', q);
             return;
-          }
-          resolve({
-            src: img,
-            w,
-            h,
-            cleanup: () => { try { URL.revokeObjectURL(url); } catch (e) {} }
-          });
-        };
-        img.onerror = () => {
-          try { URL.revokeObjectURL(url); } catch (e) {}
-          reject(new Error('[Giải mã] Không đọc được định dạng ảnh (nếu mở bằng Zalo/in-app browser hãy mở bằng Safari, hoặc chụp trực tiếp bằng nút Chụp)'));
-        };
-        img.src = url;
+          } catch (e) {}
+        }
+        try { resolve(canvas.toDataURL('image/jpeg', q)); } catch (e) { resolve(''); }
       });
     }
 
@@ -4133,7 +4164,7 @@ function init() {
     }
 
     async function bakeWatermarkToJpegDataUrl(file, stampCfg, maxDim = 1024, quality = 0.76) {
-      const loaded = await loadBitmapForCanvas(file, maxDim);
+      const loaded = await loadBitmapForCanvas(file);
       try {
         let targetMax = maxDim;
         let lastErr = '';
@@ -4158,10 +4189,10 @@ function init() {
           let q = quality;
           let dataUrl = '';
           try {
-            dataUrl = canvas.toDataURL('image/jpeg', q);
+            dataUrl = await canvasToJpegDataUrlSafe(canvas, q);
             while (dataUrl && dataUrl.startsWith('data:image/jpeg') && dataUrl.length > 560000 && q > 0.35) {
               q = Math.round((q - 0.1) * 100) / 100;
-              dataUrl = canvas.toDataURL('image/jpeg', q);
+              dataUrl = await canvasToJpegDataUrlSafe(canvas, q);
             }
           } catch (e) {
             lastErr = '[Nén Canvas] ' + (e.message || String(e));
@@ -4172,9 +4203,9 @@ function init() {
             return dataUrl;
           }
           if (!dataUrl || !dataUrl.startsWith('data:image/jpeg') || dataUrl.length <= 500) {
-            lastErr = lastErr || '[Nén Canvas] Trình duyệt trả về ảnh rỗng (quá tải RAM)';
+            lastErr = lastErr || `[Nén Canvas] Ảnh rỗng ở ${w}x${h} (head=${String(dataUrl).slice(0, 20)})`;
           } else {
-            lastErr = `[Nén Canvas] Ảnh vẫn nặng (${Math.round(dataUrl.length / 1024)}KB)`;
+            lastErr = `[Nén Canvas] Ảnh vẫn nặng (${Math.round(dataUrl.length / 1024)}KB ở ${w}x${h})`;
           }
           targetMax = Math.round(targetMax * 0.72);
         }
@@ -4226,7 +4257,7 @@ function init() {
         const errMsg = (e && (e.code || e.message)) ? `${e.code ? '[' + e.code + '] ' : ''}${e.message || e}` : String(e);
         const fInfo = files && files[0] ? `${files[0].name || 'photo'} (${files[0].type || 'unknown'}, ${(files[0].size / 1048576).toFixed(2)}MB)` : '';
         showToast('Lỗi lưu ảnh', errMsg, false);
-        alert(`Lỗi lưu ảnh (v14.12-ios):\n${errMsg}\nFile: ${fInfo}\nNếu mở trong Zalo/Messenger, hãy copy link mở bằng Safari.`);
+        alert(`Lỗi lưu ảnh (v14.13-ios):\n${errMsg}\nFile: ${fInfo}\nNếu mở trong Zalo/Messenger, hãy copy link mở bằng Safari.`);
       } finally {
         setGlobalBusy(false);
       }
