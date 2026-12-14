@@ -249,7 +249,7 @@
       <div class="p-2.5 sticky-compact-pad flex gap-2">
         <div class="relative flex-1">
           <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input type="text" id="searchInput" oninput="renderCases()"
+          <input type="text" id="searchInput" oninput="debouncedRenderCases(150)"
                  placeholder="Quét / nhập Box Name, Case #, SN vật tư, Model..."
                  class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white rounded-lg text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:text-xs focus:outline-none transition">
           <button onclick="clearSearch()" id="btnClearSearch" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 bg-slate-200 hover:bg-slate-300 text-slate-600 rounded-full flex items-center justify-center">
@@ -1040,12 +1040,19 @@
           };
         });
         checkState = nextState;
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(checkState)); } catch (e) {}
+        if (!window._snapLsTimer) {
+          window._snapLsTimer = setTimeout(() => {
+            window._snapLsTimer = null;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(checkState)); } catch (e) {}
+          }, 1500);
+        }
         if (_appStarted) {
           updateStats();
-          renderCases();
           if (currentOpenModalKey) {
+            window._needsListRenderAfterModal = true;
             updateModalLockBanner(currentOpenModalKey);
+          } else {
+            debouncedRenderCases(300);
           }
         }
       }, (err) => {
@@ -2259,6 +2266,7 @@ function init() {
     }
 
     function getBoxSummaryMeta(c) {
+      if (c && c._cachedMeta) return c._cachedMeta;
       const sInfo = parseCaseSite(c.note, c);
       const rawLbl = (c.label_code || '').trim();
       let lbl = cleanBoxLabel(rawLbl);
@@ -2317,7 +2325,7 @@ function init() {
         ? 'fa-boxes-packing text-amber-600'
         : 'fa-file-lines text-emerald-600';
 
-      return {
+      const metaRes = {
         station: sInfo.station,
         site: sInfo.site,
         sysLabel,
@@ -2334,6 +2342,8 @@ function init() {
         annexIcon,
         annexText: `Sheet: ${bbntSheet}${bbntMuc ? ' · ' + bbntMuc : ''}`
       };
+      if (c) c._cachedMeta = metaRes;
+      return metaRes;
     }
 
     function filterByStationQuick(stName) {
@@ -3139,6 +3149,15 @@ function init() {
       }
     }
 
+    let _renderCasesTimer = null;
+    function debouncedRenderCases(delayMs = 150) {
+      if (_renderCasesTimer) clearTimeout(_renderCasesTimer);
+      _renderCasesTimer = setTimeout(() => {
+        _renderCasesTimer = null;
+        renderCases();
+      }, delayMs);
+    }
+
     function renderCases() {
       const searchVal = document.getElementById('searchInput').value.trim().toLowerCase();
       const statusVal = document.getElementById('statusFilter').value;
@@ -3253,7 +3272,7 @@ function init() {
           ? 'px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 rounded-md text-[11px] font-bold transition shrink-0 shadow-sm'
           : 'px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-medium transition shrink-0';
       }
-      const toRender = isFiltered ? filtered : filtered.slice(0, window._dot2Limit || 100);
+      const toRender = isFiltered ? filtered : filtered.slice(0, window._dot2Limit || 50);
       toRender.forEach(c => {
         const key = getCaseKey(c);
         const curState = checkState[key] || { status: 'MISSING', note: '' };
@@ -3373,10 +3392,10 @@ function init() {
 
         container.appendChild(card);
       });
-      if (!isFiltered && filtered.length > (window._dot2Limit || 100)) {
+      if (!isFiltered && filtered.length > (window._dot2Limit || 50)) {
         const moreBtn = document.createElement('div');
         moreBtn.className = 'text-center py-2';
-        moreBtn.innerHTML = `<button onclick="window._dot2Limit=(window._dot2Limit||100)+100;renderCases()" class="px-4 py-2 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-700 shadow-sm">Xem thêm (${filtered.length - (window._dot2Limit || 100)} kiện nữa)</button>`;
+        moreBtn.innerHTML = `<button onclick="window._dot2Limit=(window._dot2Limit||50)+50;renderCases()" class="px-4 py-2 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-700 shadow-sm">Xem thêm (${filtered.length - (window._dot2Limit || 50)} kiện nữa)</button>`;
         container.appendChild(moreBtn);
       }
     }
@@ -4777,6 +4796,10 @@ function init() {
         const k = currentOpenModalKey;
         currentOpenModalKey = null;
         releaseEditLock(k);
+      }
+      if (window._needsListRenderAfterModal) {
+        window._needsListRenderAfterModal = false;
+        debouncedRenderCases(80);
       }
     }
 
