@@ -1051,8 +1051,14 @@
       if (unsubscribeChecks) unsubscribeChecks();
       unsubscribeChecks = fbDb.collection('dot2_checks').onSnapshot((snap) => {
         const nextState = {};
+        const checksPending = [];
         snap.forEach((doc) => {
           const d = doc.data() || {};
+          if (doc.id.startsWith('_pending_') || d._isPendingRequest) {
+            const pEmail = (d.email || doc.id.replace(/^_pending_/, '')).toLowerCase();
+            if (pEmail) checksPending.push(pEmail);
+            return;
+          }
           let tsText = '';
           if (d.checkedAt && typeof d.checkedAt.toDate === 'function') {
             const dt = d.checkedAt.toDate();
@@ -1073,6 +1079,8 @@
             photoCount: Number(d.photoCount || 0)
           };
         });
+        window._pendingFromChecks = checksPending;
+        if (typeof updateAdminPendingUI === 'function') updateAdminPendingUI();
         checkState = nextState;
         if (!window._snapLsTimer) {
           window._snapLsTimer = setTimeout(() => {
@@ -1098,35 +1106,49 @@
     let unsubscribeSelfRole = null;
     let unsubscribePendingUsers = null;
 
+    window._pendingFromUsers = [];
+    window._pendingFromChecks = [];
+    let _prevPendingCount = -1;
+
+    function updateAdminPendingUI() {
+      if (currentUserRole !== 'admin') return;
+      const merged = Array.from(new Set([
+        ...(window._pendingFromUsers || []),
+        ...(window._pendingFromChecks || [])
+      ])).filter(Boolean).sort();
+      const cnt = merged.length;
+      const badge = document.getElementById('pendingUsersBadge');
+      if (badge) {
+        badge.innerText = cnt > 9 ? '9+' : String(cnt);
+        badge.classList.toggle('hidden', cnt === 0);
+      }
+      const banner = document.getElementById('adminPendingBanner');
+      const txt = document.getElementById('adminPendingText');
+      if (banner && txt) {
+        banner.classList.toggle('hidden', cnt === 0);
+        if (cnt > 0) {
+          txt.innerText = `Có ${cnt} nhân sự mới chờ cấp quyền: ${merged.slice(0, 3).join(', ')}${cnt > 3 ? '...' : ''}`;
+        }
+      }
+      if (cnt > 0 && (_prevPendingCount === -1 || cnt > _prevPendingCount)) {
+        showToast('Nhân sự mới chờ duyệt', `${cnt} tài khoản đang chờ cấp quyền (${merged[0]})`, true);
+      }
+      _prevPendingCount = cnt;
+    }
+
     function startPendingUsersListener() {
       if (!fbDb || currentUserRole !== 'admin' || unsubscribePendingUsers) return;
-      let prevPendingCount = -1;
       unsubscribePendingUsers = fbDb.collection('users').where('role', '==', 'pending').onSnapshot((snap) => {
-        const pendingEmails = [];
-        snap.forEach(doc => pendingEmails.push(doc.id));
-        const cnt = pendingEmails.length;
-        const badge = document.getElementById('pendingUsersBadge');
-        if (badge) {
-          badge.innerText = cnt > 9 ? '9+' : String(cnt);
-          badge.classList.toggle('hidden', cnt === 0);
-        }
-        const banner = document.getElementById('adminPendingBanner');
-        const txt = document.getElementById('adminPendingText');
-        if (banner && txt) {
-          banner.classList.toggle('hidden', cnt === 0);
-          if (cnt > 0) {
-            txt.innerText = `Có ${cnt} nhân sự mới chờ cấp quyền: ${pendingEmails.slice(0, 3).join(', ')}${cnt > 3 ? '...' : ''}`;
-          }
-        }
-        if (cnt > 0 && prevPendingCount !== -1 && cnt > prevPendingCount) {
-          showToast('Nhân sự mới chờ duyệt', `${pendingEmails[pendingEmails.length - 1]} vừa đăng nhập — bấm icon Phân quyền để duyệt`, true);
-        }
-        prevPendingCount = cnt;
+        const list = [];
+        snap.forEach(doc => list.push(doc.id.toLowerCase()));
+        window._pendingFromUsers = list;
+        updateAdminPendingUI();
       }, () => {});
     }
 
     async function onFirebaseSignedIn(user) {
       currentUserEmail = (user.email || '').toLowerCase();
+      let pendingRegBlocked = false;
       // 1. Lấy phân quyền từ collection users/{email}
       try {
         const uDoc = await fbDb.collection('users').doc(currentUserEmail).get();
@@ -1135,6 +1157,7 @@
           currentUserRole = roleVal;
         } else {
           currentUserRole = 'pending';
+          let savedToUsers = false;
           try {
             await fbDb.collection('users').doc(currentUserEmail).set({
               role: 'pending',
@@ -1142,7 +1165,19 @@
               requestedAt: firebase.firestore.FieldValue.serverTimestamp(),
               lastSeenAt: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
+            savedToUsers = true;
           } catch (regErr) {}
+          if (!savedToUsers) {
+            try {
+              await fbDb.collection('dot2_checks').doc('_pending_' + currentUserEmail).set({
+                _isPendingRequest: true,
+                email: currentUserEmail,
+                requestedAt: firebase.firestore.FieldValue.serverTimestamp()
+              }, { merge: true });
+            } catch (chkErr) {
+              pendingRegBlocked = true;
+            }
+          }
         }
       } catch (e) {
         currentUserRole = 'pending';
@@ -1154,7 +1189,12 @@
         const pendOv = document.getElementById('pendingApprovalOverlay');
         const pendTxt = document.getElementById('pendingUserEmailText');
         if (pendTxt) pendTxt.innerText = currentUserEmail;
-        if (pendOv) pendOv.classList.remove('hidden');
+        if (pendOv) {
+          pendOv.classList.remove('hidden');
+          if (pendingRegBlocked && pendTxt) {
+            pendTxt.innerHTML = `${escapeHtml(currentUserEmail)} <span class="block mt-1 text-[11px] text-rose-600">(Firestore chặn tự ghi yêu cầu — hãy báo Admin thêm email này trong Quản lý User)</span>`;
+          }
+        }
         // Lắng nghe realtime: ngay khi Admin đổi role từ 'pending' sang quyền thật -> tự mở khóa
         if (unsubscribeSelfRole) unsubscribeSelfRole();
         unsubscribeSelfRole = fbDb.collection('users').doc(currentUserEmail).onSnapshot((doc) => {
@@ -1631,8 +1671,17 @@
       tbody.innerHTML = '<tr><td colspan="3" class="px-3 py-4 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang tải...</td></tr>';
       try {
         const snap = await fbDb.collection('users').get();
-        const rows = [];
-        snap.forEach(doc => rows.push({ email: doc.id, role: (doc.data() && doc.data().role) || 'pending' }));
+        const byEmail = {};
+        snap.forEach(doc => {
+          const em = doc.id.toLowerCase();
+          byEmail[em] = { email: em, role: (doc.data() && doc.data().role) || 'pending' };
+        });
+        (window._pendingFromChecks || []).forEach(em => {
+          if (em && !byEmail[em]) {
+            byEmail[em] = { email: em, role: 'pending' };
+          }
+        });
+        const rows = Object.values(byEmail);
         rows.sort((a, b) => {
           if (a.role === 'pending' && b.role !== 'pending') return -1;
           if (a.role !== 'pending' && b.role === 'pending') return 1;
@@ -1684,6 +1733,7 @@
       if (!email) return false;
       try {
         await fbDb.collection('users').doc(email).set({ role, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        try { await fbDb.collection('dot2_checks').doc('_pending_' + email).delete(); } catch (e) {}
         document.getElementById('newUserEmail').value = '';
         showToast('Đã cấp quyền', `${email} → ${role}`, true);
         loadUsersList();
@@ -1697,6 +1747,9 @@
       if (currentUserRole !== 'admin') return;
       try {
         await fbDb.collection('users').doc(email).set({ role, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        if (role !== 'pending') {
+          try { await fbDb.collection('dot2_checks').doc('_pending_' + email).delete(); } catch (e) {}
+        }
         showToast('Đã cập nhật quyền', `${email} → ${role}`, true);
       } catch (e) {
         showToast('Lỗi cập nhật', e.message, false);
