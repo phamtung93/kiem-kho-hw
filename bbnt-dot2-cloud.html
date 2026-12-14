@@ -3535,6 +3535,62 @@ function init() {
       renderModalPartsAndExtras(key);
     }
 
+    let currentPhotoScopeFilter = 'ALL';
+
+    function setPhotoScopeFilter(key, scope) {
+      currentPhotoScopeFilter = scope || 'ALL';
+      renderBoxPhotosGrid(key);
+    }
+
+    function getScopedPhotos(scope, refIndex) {
+      return currentModalPhotos.filter(p => (p.scope || 'BOX') === scope && Number(p.refIndex ?? -1) === Number(refIndex));
+    }
+
+    function renderScopedPhotoStrip(key, scope, refIndex, refLabel, editable) {
+      const list = getScopedPhotos(scope, refIndex);
+      const isIssue = scope === 'ISSUE';
+      const title = isIssue ? 'Ảnh Thiếu / Sai' : 'Ảnh Hàng dư / Ngoài PL';
+      const borderCls = isIssue ? 'border-rose-200 bg-rose-50/50' : 'border-purple-200 bg-purple-50/50';
+      const textCls = isIssue ? 'text-rose-800' : 'text-purple-900';
+      const safeLbl = escapeHtml(refLabel || '');
+      const safeLblJs = String(refLabel || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      return `
+        <div class="p-2 rounded-xl border ${borderCls} space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span class="text-[11px] font-bold ${textCls}">
+              <i class="fa-solid fa-camera mr-1"></i>${title} (${list.length}/5)
+            </span>
+            ${editable ? `
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="triggerBoxPhotoUpload('${key}', true, '${scope}', ${refIndex}, '${safeLblJs}')"
+                        class="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold">
+                  <i class="fa-solid fa-camera mr-0.5"></i>Chụp
+                </button>
+                <button type="button" onclick="triggerBoxPhotoUpload('${key}', false, '${scope}', ${refIndex}, '${safeLblJs}')"
+                        class="px-2 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-[10px] font-bold">
+                  <i class="fa-solid fa-images mr-0.5"></i>Chọn
+                </button>
+              </div>
+            ` : ''}
+          </div>
+          ${list.length > 0 ? `
+            <div class="grid grid-cols-5 gap-1.5">
+              ${list.map((p, idx) => `
+                <div class="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
+                  <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="${safeLbl} ${idx + 1}">
+                  ${editable ? `
+                    <button type="button" onclick="deleteBoxPhoto('${key}', '${p.id}')" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600/90 text-white text-[9px] flex items-center justify-center shadow" title="Xóa ảnh">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  ` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : `<div class="text-[10px] text-slate-400 italic">Chưa có ảnh minh chứng (tối đa 5 ảnh)</div>`}
+        </div>
+      `;
+    }
+
     async function loadBoxPhotos(key) {
       const grid = document.getElementById('boxPhotosGrid');
       const countEl = document.getElementById('boxPhotosCount');
@@ -3546,6 +3602,7 @@ function init() {
         snap.forEach(doc => currentModalPhotos.push({ id: doc.id, ...doc.data() }));
         if (countEl) countEl.innerText = `${currentModalPhotos.length}/20`;
         renderBoxPhotosGrid(key);
+        renderModalPartsAndExtras(key);
       } catch (e) {
         if (grid) {
           grid.innerHTML = `<div class="col-span-full p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-700 flex items-center justify-between gap-2"><span><i class="fa-solid fa-circle-exclamation mr-1"></i>Lỗi tải ảnh: ${escapeHtml(e.message || String(e))}</span><button type="button" onclick="loadBoxPhotos('${key}')" class="px-2 py-1 bg-rose-600 text-white rounded font-bold shrink-0">Thử lại</button></div>`;
@@ -3556,24 +3613,45 @@ function init() {
     function renderBoxPhotosGrid(key) {
       const grid = document.getElementById('boxPhotosGrid');
       const countEl = document.getElementById('boxPhotosCount');
+      const filterEl = document.getElementById('boxPhotosFilterBar');
       if (!grid) return;
       if (countEl) countEl.innerText = `${currentModalPhotos.length}/20`;
+      if (filterEl) {
+        const cntAll = currentModalPhotos.length;
+        const cntBox = currentModalPhotos.filter(p => (p.scope || 'BOX') === 'BOX').length;
+        const cntIss = currentModalPhotos.filter(p => p.scope === 'ISSUE').length;
+        const cntExt = currentModalPhotos.filter(p => p.scope === 'EXTRA').length;
+        const mkTab = (sc, lbl, cnt) => `<button type="button" onclick="setPhotoScopeFilter('${key}', '${sc}')" class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition ${currentPhotoScopeFilter === sc ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">${lbl} (${cnt})</button>`;
+        filterEl.innerHTML = mkTab('ALL', 'Tất cả', cntAll) + mkTab('BOX', 'Tổng quan', cntBox) + mkTab('ISSUE', 'Thiếu/Sai', cntIss) + mkTab('EXTRA', 'Ngoài PL', cntExt);
+      }
       const editable = isBoxEditableByMe(key);
-      if (currentModalPhotos.length === 0) {
-        grid.innerHTML = '<div class="col-span-full text-[11px] text-slate-400 italic py-2 text-center">Chưa có ảnh chụp thực tế</div>';
+      const list = currentPhotoScopeFilter === 'ALL'
+        ? currentModalPhotos
+        : currentModalPhotos.filter(p => (p.scope || 'BOX') === currentPhotoScopeFilter);
+      if (list.length === 0) {
+        grid.innerHTML = '<div class="col-span-full text-[11px] text-slate-400 italic py-2 text-center">Chưa có ảnh ở mục này</div>';
         return;
       }
-      grid.innerHTML = currentModalPhotos.map((p, i) => `
-        <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
-          <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="Ảnh ${i + 1}">
-          ${editable ? `
-            <button type="button" onclick="deleteBoxPhoto('${key}', '${p.id}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 text-white text-[10px] flex items-center justify-center shadow hover:bg-rose-700" title="Xóa ảnh">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          ` : ''}
-          <div class="absolute bottom-0 inset-x-0 bg-black/55 text-white text-[9px] px-1 py-0.5 truncate">${escapeHtml(p.uploadedBy || '')}</div>
-        </div>
-      `).join('');
+      grid.innerHTML = list.map((p, i) => {
+        const sc = p.scope || 'BOX';
+        const scBadge = sc === 'ISSUE'
+          ? '<span class="absolute top-1 left-1 px-1 py-0.2 rounded bg-rose-600/90 text-white text-[8px] font-bold">Thiếu/Sai</span>'
+          : (sc === 'EXTRA'
+            ? '<span class="absolute top-1 left-1 px-1 py-0.2 rounded bg-purple-600/90 text-white text-[8px] font-bold">Ngoài PL</span>'
+            : '<span class="absolute top-1 left-1 px-1 py-0.2 rounded bg-slate-800/80 text-white text-[8px] font-bold">Tổng quan</span>');
+        return `
+          <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
+            <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="Ảnh ${i + 1}">
+            ${scBadge}
+            ${editable ? `
+              <button type="button" onclick="deleteBoxPhoto('${key}', '${p.id}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 text-white text-[10px] flex items-center justify-center shadow hover:bg-rose-700" title="Xóa ảnh">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            ` : ''}
+            <div class="absolute bottom-0 inset-x-0 bg-black/55 text-white text-[9px] px-1 py-0.5 truncate">${escapeHtml(p.refLabel || p.uploadedBy || '')}</div>
+          </div>
+        `;
+      }).join('');
     }
 
     function openPhotoPreview(photoId) {
@@ -3583,19 +3661,26 @@ function init() {
       document.getElementById('photoPreviewModal').classList.remove('hidden');
     }
 
-    function triggerBoxPhotoUpload(key, fromCamera) {
+    function triggerBoxPhotoUpload(key, fromCamera, scope = 'BOX', refIndex = -1, refLabel = '') {
       if (!isBoxEditableByMe(key)) {
         showToast('Không thể thêm ảnh', 'Box đang được người khác giữ lượt hoặc đã khóa', false);
         return;
       }
       if (currentModalPhotos.length >= 20) {
-        showToast('Đã đạt giới hạn', 'Tối đa 20 ảnh cho mỗi Box (< 20 bức)', false);
+        showToast('Đã đạt giới hạn', 'Tối đa 20 ảnh cho mỗi Box', false);
         return;
+      }
+      if (scope === 'ISSUE' || scope === 'EXTRA') {
+        const scopedCount = getScopedPhotos(scope, refIndex).length;
+        if (scopedCount >= 5) {
+          showToast('Đã đạt giới hạn mục này', 'Tối đa 5 ảnh cho mỗi mục Thiếu/Sai hoặc Hàng dư', false);
+          return;
+        }
       }
       const inp = document.getElementById(fromCamera ? 'boxPhotoInput' : 'boxGalleryInput');
       if (!inp) return;
       inp.value = '';
-      inp.onchange = () => handleBoxPhotoFiles(key, inp.files);
+      inp.onchange = () => handleBoxPhotoFiles(key, inp.files, { scope, refIndex, refLabel });
       inp.click();
     }
 
@@ -3607,29 +3692,41 @@ function init() {
       return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
     }
 
-    function handleBoxPhotoFiles(key, fileList) {
+    function handleBoxPhotoFiles(key, fileList, scopeInfo = { scope: 'BOX', refIndex: -1, refLabel: '' }) {
       if (!fileList || fileList.length === 0) return;
-      const remaining = 20 - currentModalPhotos.length;
+      const scope = scopeInfo.scope || 'BOX';
+      const refIndex = Number(scopeInfo.refIndex ?? -1);
+      const refLabel = scopeInfo.refLabel || '';
+      let remaining = 20 - currentModalPhotos.length;
+      if (scope === 'ISSUE' || scope === 'EXTRA') {
+        remaining = Math.min(remaining, 5 - getScopedPhotos(scope, refIndex).length);
+      }
       if (remaining <= 0) {
-        showToast('Giới hạn ảnh', 'Tối đa 20 ảnh cho mỗi Box', false);
+        showToast('Giới hạn ảnh', scope === 'BOX' ? 'Tối đa 20 ảnh cho mỗi Box' : 'Tối đa 5 ảnh cho mục này', false);
         return;
       }
       const files = Array.from(fileList).slice(0, remaining);
       const c = RAW_CASES.find(x => getCaseKey(x) === key) || {};
       const boxLabel = c.box_name || key;
-      const siteLabel = (c.station || '').trim();
+      const baseSite = (c.station || '').trim();
+      const scopeTag = scope === 'ISSUE'
+        ? `[THIẾU/SAI${refLabel ? ': ' + refLabel : ''}]`
+        : (scope === 'EXTRA' ? `[DƯ/NGOÀI PL${refLabel ? ': ' + refLabel : ''}]` : '');
+      const siteLabel = [baseSite, scopeTag].filter(Boolean).join(' · ');
       const who = (currentUserEmail || 'user').split('@')[0];
       const ts = formatStampNow();
 
       pendingStampState = {
         key,
         files,
+        scope,
+        refIndex,
+        refLabel,
         boxLabel,
         siteLabel,
         who,
         ts,
         scale: 1.0,
-        // normalized position of top-left of overlay box inside stage (null = default bottom-left)
         xRatio: null,
         yRatio: null
       };
@@ -3835,6 +3932,9 @@ function init() {
             dataUrl,
             note: st.note || '',
             stampedAt: st.ts,
+            scope: st.scope || 'BOX',
+            refIndex: Number(st.refIndex ?? -1),
+            refLabel: st.refLabel || '',
             uploadedBy: currentUserEmail,
             uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
@@ -3862,6 +3962,7 @@ function init() {
         currentModalPhotos = currentModalPhotos.filter(x => x.id !== photoId);
         await fbDb.collection('dot2_checks').doc(key).set({ photoCount: currentModalPhotos.length }, { merge: true });
         renderBoxPhotosGrid(key);
+        renderModalPartsAndExtras(key);
         showToast('Đã xóa ảnh', key, true);
       } catch (e) {
         showToast('Lỗi xóa ảnh', e.message, false);
@@ -3997,6 +4098,7 @@ function init() {
                          onchange="updatePartNote('${key}', ${idx}, this.value, ${plQty})"
                          placeholder="Ghi chú sai khác (thiếu món nào, sai SN...)..."
                          class="w-full min-h-[34px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-400 disabled:bg-slate-100">
+                  ${renderScopedPhotoStrip(key, 'ISSUE', idx, it.model || it.part_no || ('Mục #' + (idx + 1)), editable)}
                 </div>
               ` : ''}
             </div>
@@ -4044,6 +4146,7 @@ function init() {
               <input type="text" value="${escapeHtml(ex.note || '')}" ${editable ? '' : 'disabled'}
                      onchange="updateExtraItem('${key}', ${i}, 'note', this.value)"
                      placeholder="Ghi chú (dư ngoài PL, tình trạng...)" class="w-full min-h-[38px] px-3 py-1.5 text-xs bg-white border border-purple-200 rounded-xl">
+              ${renderScopedPhotoStrip(key, 'EXTRA', i, ex.model || ('Hàng dư #' + (i + 1)), editable)}
             </div>
           `).join('');
         }
@@ -4314,7 +4417,7 @@ function init() {
         <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">
-              Khối C · Ảnh chụp (<span id="boxPhotosCount">0/20</span>)
+              Khối C · Thư viện ảnh Box (<span id="boxPhotosCount">0/20</span>)
             </p>
             ${editable ? `
               <div class="flex items-center gap-2">
@@ -4327,6 +4430,7 @@ function init() {
               </div>
             ` : ''}
           </div>
+          <div id="boxPhotosFilterBar" class="flex flex-wrap items-center gap-1 mb-2"></div>
           <div id="boxPhotosGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
             <div class="col-span-full text-xs text-slate-500 text-center py-2"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang tải ảnh...</div>
           </div>
