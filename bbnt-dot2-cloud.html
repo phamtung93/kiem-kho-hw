@@ -2246,7 +2246,29 @@ function init() {
     function getBoxSummaryMeta(c) {
       const sInfo = parseCaseSite(c.note, c);
       const rawLbl = (c.label_code || '').trim();
-      const lbl = cleanBoxLabel(rawLbl);
+      let lbl = cleanBoxLabel(rawLbl);
+      if (c.category === 'POWER') {
+        const rawSite = String(sInfo.station || '').trim();
+        let siteSlot = '';
+        if (c.is_shared || /vật tư dùng chung|dùng chung/i.test(rawSite)) {
+          siteSlot = 'Dùng chung';
+        } else if (!rawSite || /chưa rõ|không rõ/i.test(rawSite)) {
+          siteSlot = 'Không rõ';
+        } else {
+          siteSlot = cleanBoxLabel(rawSite).replace(/\s*-\s*PW\b.*$/i, '').trim() || 'Không rõ';
+        }
+        let sysSlot = '';
+        if (c.pw_sublot === 'DWDM' || c.pw_sublot === 'IP' || c.pw_sublot === 'DWDM+IP') {
+          sysSlot = c.pw_sublot;
+        } else if (/\bDWDM\+IP\b/i.test(rawLbl)) {
+          sysSlot = 'DWDM+IP';
+        } else if (/\bDWDM\b/i.test(rawLbl)) {
+          sysSlot = 'DWDM';
+        } else if (/\bIP\b/i.test(rawLbl)) {
+          sysSlot = 'IP';
+        }
+        lbl = `${siteSlot} - PW - ${sysSlot} - Đợt 2`;
+      }
 
       // Xác định hệ thống (IP / DWDM / Nguồn của IP / Nguồn của DWDM) & Đợt
       let sysLabel = 'Thiết bị';
