@@ -3880,24 +3880,29 @@ function init() {
         yRatio: null
       };
 
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        document.getElementById('stampPreviewImg').src = ev.target.result;
-        document.getElementById('stampNoteInput').value = '';
-        document.getElementById('stampSizeRange').value = '1.0';
-        document.getElementById('stampSizeVal').innerText = '1.0x';
-        document.getElementById('stampModalSub').innerText = files.length > 1
-          ? `Áp dụng cho ${files.length} ảnh · Kéo khung chữ để đổi vị trí`
-          : 'Kéo khung chữ để đổi vị trí · mặc định góc dưới trái';
-        document.getElementById('stampConfirmBtn').innerHTML = files.length > 1
-          ? `<i class="fa-solid fa-cloud-arrow-up"></i><span>Áp dụng &amp; Tải ${files.length} ảnh</span>`
-          : '<i class="fa-solid fa-cloud-arrow-up"></i><span>Lưu &amp; Tải lên</span>';
-        resetStampPosition();
-        updateStampPreviewText();
-        initStampDrag();
-        document.getElementById('photoStampModal').classList.remove('hidden');
+      const previewImg = document.getElementById('stampPreviewImg');
+      if (previewImg.dataset.objUrl) {
+        try { URL.revokeObjectURL(previewImg.dataset.objUrl); } catch (e) {}
+      }
+      const objUrl = URL.createObjectURL(files[0]);
+      previewImg.dataset.objUrl = objUrl;
+      previewImg.onload = () => {
+        try { URL.revokeObjectURL(objUrl); } catch (e) {}
       };
-      reader.readAsDataURL(files[0]);
+      previewImg.src = objUrl;
+      document.getElementById('stampNoteInput').value = '';
+      document.getElementById('stampSizeRange').value = '1.0';
+      document.getElementById('stampSizeVal').innerText = '1.0x';
+      document.getElementById('stampModalSub').innerText = files.length > 1
+        ? `Áp dụng cho ${files.length} ảnh · Kéo khung chữ để đổi vị trí`
+        : 'Kéo khung chữ để đổi vị trí · mặc định góc dưới trái';
+      document.getElementById('stampConfirmBtn').innerHTML = files.length > 1
+        ? `<i class="fa-solid fa-cloud-arrow-up"></i><span>Áp dụng &amp; Tải ${files.length} ảnh</span>`
+        : '<i class="fa-solid fa-cloud-arrow-up"></i><span>Lưu &amp; Tải lên</span>';
+      resetStampPosition();
+      updateStampPreviewText();
+      initStampDrag();
+      document.getElementById('photoStampModal').classList.remove('hidden');
     }
 
     function closePhotoStampModal() {
@@ -3999,123 +4004,149 @@ function init() {
       ov.addEventListener('pointercancel', endDrag);
     }
 
-    function bakeWatermarkToJpegDataUrl(file, stampCfg, maxDim = 1600, quality = 0.82) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('Không đọc được file ảnh'));
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onerror = () => reject(new Error('File không phải ảnh hợp lệ'));
-          img.onload = () => {
-            let w = img.width, h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
-              else { w = Math.round(w * maxDim / h); h = maxDim; }
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-
-            // Draw compact timestamp watermark with auto line-wrapping & Annex/Scope tag
-            const tagColor = stampCfg.scope === 'ISSUE'
-              ? '#fda4af'
-              : (stampCfg.annexTag === 'NGOÀI ANNEX' || stampCfg.scope === 'EXTRA'
-                ? '#d8b4fe'
-                : (stampCfg.annexTag === 'CÓ GIAO DƯ ANNEX' ? '#fde68a' : '#6ee7b7'));
-            const rawLines = [];
-            if (stampCfg.tagText) rawLines.push({ text: stampCfg.tagText, color: tagColor, bold: true });
-            rawLines.push({ text: `BOX: ${stampCfg.boxLabel}${stampCfg.siteLabel ? ' · ' + stampCfg.siteLabel : ''}`, color: '#fcd34d', bold: true });
-            rawLines.push({ text: `${stampCfg.ts} · ${stampCfg.who}`, color: '#ffffff', bold: false });
-            if (stampCfg.note) rawLines.push({ text: `Note: ${stampCfg.note}`, color: '#bae6fd', bold: false });
-
-            const fontSize = Math.max(12, Math.round((Math.min(w, h) / 48) * (stampCfg.scale || 1.0)));
-            const lineH = Math.round(fontSize * 1.32);
-            const padX = Math.round(fontSize * 0.65);
-            const padY = Math.round(fontSize * 0.45);
-            const maxBoxW = Math.round(w * 0.78);
-            const maxInnerW = Math.max(120, maxBoxW - padX * 2);
-
-            ctx.textBaseline = 'top';
-            const wrappedLines = [];
-            let maxMeasuredW = 0;
-
-            rawLines.forEach(l => {
-              ctx.font = `${l.bold ? 'bold ' : ''}${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-              const words = String(l.text || '').split(/(\s+)/);
-              let cur = '';
-              for (const part of words) {
-                const test = cur + part;
-                if (cur && ctx.measureText(test).width > maxInnerW) {
-                  const trimmed = cur.trimEnd();
-                  if (trimmed) {
-                    wrappedLines.push({ text: trimmed, color: l.color, bold: l.bold });
-                    maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(trimmed).width);
-                  }
-                  cur = part.trimStart();
-                } else {
-                  cur = test;
-                }
-              }
-              const rem = cur.trimEnd();
-              if (rem) {
-                // Hard-break ultra-long unbroken tokens if still wider than maxInnerW
-                if (ctx.measureText(rem).width > maxInnerW) {
-                  let chunk = '';
-                  for (const ch of rem) {
-                    if (chunk && ctx.measureText(chunk + ch).width > maxInnerW) {
-                      wrappedLines.push({ text: chunk, color: l.color, bold: l.bold });
-                      maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(chunk).width);
-                      chunk = ch;
-                    } else {
-                      chunk += ch;
-                    }
-                  }
-                  if (chunk) {
-                    wrappedLines.push({ text: chunk, color: l.color, bold: l.bold });
-                    maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(chunk).width);
-                  }
-                } else {
-                  wrappedLines.push({ text: rem, color: l.color, bold: l.bold });
-                  maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(rem).width);
-                }
-              }
-            });
-
-            const boxW = Math.min(maxBoxW, Math.round(maxMeasuredW + padX * 2));
-            const boxH = Math.round(wrappedLines.length * lineH + padY * 2);
-            let bx = Math.round(w * 0.02);
-            let by = Math.round(h - boxH - h * 0.02);
-            if (stampCfg.xRatio !== null && stampCfg.yRatio !== null) {
-              bx = Math.min(Math.max(4, Math.round(stampCfg.xRatio * w)), Math.max(4, w - boxW - 4));
-              by = Math.min(Math.max(4, Math.round(stampCfg.yRatio * h)), Math.max(4, h - boxH - 4));
-            }
-
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-            ctx.beginPath();
-            if (ctx.roundRect) ctx.roundRect(bx, by, boxW, boxH, Math.round(fontSize * 0.45));
-            else ctx.rect(bx, by, boxW, boxH);
-            ctx.fill();
-
-            wrappedLines.forEach((l, i) => {
-              ctx.font = `${l.bold ? 'bold ' : ''}${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-              ctx.fillStyle = l.color;
-              ctx.fillText(l.text, bx + padX, by + padY + i * lineH);
-            });
-
-            let q = quality;
-            let dataUrl = canvas.toDataURL('image/jpeg', q);
-            while (dataUrl.length > 780000 && q > 0.52) {
-              q = Math.round((q - 0.1) * 100) / 100;
-              dataUrl = canvas.toDataURL('image/jpeg', q);
-            }
-            resolve(dataUrl);
-          };
-          img.src = ev.target.result;
+    async function loadBitmapForCanvas(file) {
+      if (typeof createImageBitmap === 'function') {
+        try {
+          const bmp = await createImageBitmap(file);
+          return { src: bmp, w: bmp.width, h: bmp.height, cleanup: () => { try { bmp.close(); } catch (e) {} } };
+        } catch (e) {}
+      }
+      return await new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => resolve({
+          src: img,
+          w: img.naturalWidth || img.width,
+          h: img.naturalHeight || img.height,
+          cleanup: () => { try { URL.revokeObjectURL(url); } catch (e) {} }
+        });
+        img.onerror = () => {
+          try { URL.revokeObjectURL(url); } catch (e) {}
+          reject(new Error('Không giải mã được định dạng ảnh (nếu là HEIC/Live Photo hãy chụp lại bằng camera hoặc chọn JPEG)'));
         };
-        reader.readAsDataURL(file);
+        img.src = url;
       });
+    }
+
+    function drawStampOnCanvas(ctx, w, h, stampCfg) {
+      const tagColor = stampCfg.scope === 'ISSUE'
+        ? '#fda4af'
+        : (stampCfg.annexTag === 'NGOÀI ANNEX' || stampCfg.scope === 'EXTRA'
+          ? '#d8b4fe'
+          : (stampCfg.annexTag === 'CÓ GIAO DƯ ANNEX' ? '#fde68a' : '#6ee7b7'));
+      const rawLines = [];
+      if (stampCfg.tagText) rawLines.push({ text: stampCfg.tagText, color: tagColor, bold: true });
+      rawLines.push({ text: `BOX: ${stampCfg.boxLabel}${stampCfg.siteLabel ? ' · ' + stampCfg.siteLabel : ''}`, color: '#fcd34d', bold: true });
+      rawLines.push({ text: `${stampCfg.ts} · ${stampCfg.who}`, color: '#ffffff', bold: false });
+      if (stampCfg.note) rawLines.push({ text: `Note: ${stampCfg.note}`, color: '#bae6fd', bold: false });
+
+      const fontSize = Math.max(12, Math.round((Math.min(w, h) / 48) * (stampCfg.scale || 1.0)));
+      const lineH = Math.round(fontSize * 1.32);
+      const padX = Math.round(fontSize * 0.65);
+      const padY = Math.round(fontSize * 0.45);
+      const maxBoxW = Math.round(w * 0.78);
+      const maxInnerW = Math.max(120, maxBoxW - padX * 2);
+
+      ctx.textBaseline = 'top';
+      const wrappedLines = [];
+      let maxMeasuredW = 0;
+
+      rawLines.forEach(l => {
+        ctx.font = `${l.bold ? 'bold ' : ''}${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        const words = String(l.text || '').split(/(\s+)/);
+        let cur = '';
+        for (const part of words) {
+          const test = cur + part;
+          if (cur && ctx.measureText(test).width > maxInnerW) {
+            const trimmed = cur.trimEnd();
+            if (trimmed) {
+              wrappedLines.push({ text: trimmed, color: l.color, bold: l.bold });
+              maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(trimmed).width);
+            }
+            cur = part.trimStart();
+          } else {
+            cur = test;
+          }
+        }
+        const rem = cur.trimEnd();
+        if (rem) {
+          if (ctx.measureText(rem).width > maxInnerW) {
+            let chunk = '';
+            for (const ch of rem) {
+              if (chunk && ctx.measureText(chunk + ch).width > maxInnerW) {
+                wrappedLines.push({ text: chunk, color: l.color, bold: l.bold });
+                maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(chunk).width);
+                chunk = ch;
+              } else {
+                chunk += ch;
+              }
+            }
+            if (chunk) {
+              wrappedLines.push({ text: chunk, color: l.color, bold: l.bold });
+              maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(chunk).width);
+            }
+          } else {
+            wrappedLines.push({ text: rem, color: l.color, bold: l.bold });
+            maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(rem).width);
+          }
+        }
+      });
+
+      const boxW = Math.min(maxBoxW, Math.round(maxMeasuredW + padX * 2));
+      const boxH = Math.round(wrappedLines.length * lineH + padY * 2);
+      let bx = Math.round(w * 0.02);
+      let by = Math.round(h - boxH - h * 0.02);
+      if (stampCfg.xRatio !== null && stampCfg.yRatio !== null) {
+        bx = Math.min(Math.max(4, Math.round(stampCfg.xRatio * w)), Math.max(4, w - boxW - 4));
+        by = Math.min(Math.max(4, Math.round(stampCfg.yRatio * h)), Math.max(4, h - boxH - 4));
+      }
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, boxW, boxH, Math.round(fontSize * 0.45));
+      else ctx.rect(bx, by, boxW, boxH);
+      ctx.fill();
+
+      wrappedLines.forEach((l, i) => {
+        ctx.font = `${l.bold ? 'bold ' : ''}${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.fillStyle = l.color;
+        ctx.fillText(l.text, bx + padX, by + padY + i * lineH);
+      });
+    }
+
+    async function bakeWatermarkToJpegDataUrl(file, stampCfg, maxDim = 1280, quality = 0.80) {
+      const loaded = await loadBitmapForCanvas(file);
+      try {
+        let targetMax = maxDim;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          let w = loaded.w, h = loaded.h;
+          if (w > targetMax || h > targetMax) {
+            if (w >= h) { h = Math.round(h * targetMax / w); w = targetMax; }
+            else { w = Math.round(w * targetMax / h); h = targetMax; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(loaded.src, 0, 0, w, h);
+          drawStampOnCanvas(ctx, w, h, stampCfg);
+
+          let q = quality;
+          let dataUrl = canvas.toDataURL('image/jpeg', q);
+          while (dataUrl.length > 720000 && q > 0.45) {
+            q = Math.round((q - 0.1) * 100) / 100;
+            dataUrl = canvas.toDataURL('image/jpeg', q);
+          }
+          canvas.width = 0;
+          canvas.height = 0;
+          if (dataUrl.length <= 750000 || attempt === 2) {
+            return dataUrl;
+          }
+          targetMax = Math.round(targetMax * 0.72);
+        }
+      } finally {
+        loaded.cleanup();
+      }
     }
 
     async function confirmAndUploadStampedPhotos() {
@@ -4131,7 +4162,7 @@ function init() {
         for (const f of files) {
           idx++;
           setGlobalBusy(true, `Đang tải ảnh lên Cloud (${idx}/${files.length})...`);
-          const dataUrl = await bakeWatermarkToJpegDataUrl(f, st, 1600, 0.82);
+          const dataUrl = await bakeWatermarkToJpegDataUrl(f, st, 1280, 0.80);
           await photosCol.add({
             dataUrl,
             note: st.note || '',
