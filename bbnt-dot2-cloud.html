@@ -1373,7 +1373,7 @@
       });
     }
 
-    async function syncBoxToGoogleSheet(key) {
+    async function syncBoxToGoogleSheet(key, showFeedback = false) {
       const webhookUrl = (window.googleSheetWebhookUrl || '').trim();
       if (!webhookUrl) return;
       const c = RAW_CASES.find(x => getCaseKey(x) === key);
@@ -1457,8 +1457,16 @@
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
+        if (showFeedback) {
+          showToast('Đã đồng bộ Google Sheet', `Box ${c.box_name || key} (${payload.status})`, true);
+        }
+        return true;
       } catch (e) {
         console.warn('Google Sheet sync error:', e);
+        if (showFeedback) {
+          showToast('Lỗi đồng bộ Sheet', e.message || String(e), false);
+        }
+        return false;
       }
     }
 
@@ -2054,7 +2062,7 @@ function init() {
         });
         showToast(targetStatus === 'MISSING' ? 'Đã mở khóa Box' : 'Đã đồng bộ & khóa Mutex', `${key} · ${currentUserEmail}`, true);
         // Đồng bộ real-time lên Google Sheet nếu là lô POWER
-        setTimeout(() => { syncBoxToGoogleSheet(key); }, 300);
+        syncBoxToGoogleSheet(key, targetStatus !== 'MISSING');
         const itemModal = document.getElementById('itemModal');
         if (itemModal && !itemModal.classList.contains('hidden')) {
           if (targetStatus === 'MISSING') {
