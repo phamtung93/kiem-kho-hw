@@ -838,11 +838,12 @@
         <div id="stampStage" class="relative inline-block max-w-full max-h-[52vh] select-none touch-none overflow-hidden rounded-lg bg-black">
           <img id="stampPreviewImg" src="" alt="Stamp Preview" class="max-w-full max-h-[52vh] block pointer-events-none select-none">
           <div id="stampOverlay"
-               class="absolute cursor-move select-none rounded px-2 py-1 text-white shadow-lg border border-white/25"
-               style="background:rgba(15,23,42,0.75); left:2%; bottom:2%; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; line-height:1.25; max-width:92%;">
-            <div id="stampLine1" class="font-bold text-amber-300 truncate">BOX: —</div>
-            <div id="stampLine2" class="text-white/95 truncate">—</div>
-            <div id="stampLine3" class="text-sky-200 truncate hidden"></div>
+               class="absolute cursor-move select-none rounded px-2 py-1.5 text-white shadow-lg border border-white/25"
+               style="background:rgba(15,23,42,0.78); left:2%; bottom:2%; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; line-height:1.3; max-width:78%;">
+            <div id="stampTagLine" class="font-bold text-emerald-300 whitespace-normal break-words"></div>
+            <div id="stampLine1" class="font-bold text-amber-300 whitespace-normal break-words">BOX: —</div>
+            <div id="stampLine2" class="text-white/95 whitespace-normal break-words">—</div>
+            <div id="stampLine3" class="text-sky-200 whitespace-normal break-words hidden"></div>
           </div>
         </div>
       </div>
@@ -856,7 +857,7 @@
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 flex-1">
             <span class="text-[11px] font-semibold text-slate-600 shrink-0">Cỡ chữ:</span>
-            <input type="range" id="stampSizeRange" min="0.7" max="1.8" step="0.1" value="1.0" oninput="updateStampSize(this.value)" class="flex-1 accent-blue-600">
+            <input type="range" id="stampSizeRange" min="0.5" max="1.8" step="0.1" value="1.0" oninput="updateStampSize(this.value)" class="flex-1 accent-blue-600">
             <span id="stampSizeVal" class="font-mono text-[11px] font-bold text-slate-700 w-8 text-right">1.0x</span>
           </div>
           <button type="button" onclick="resetStampPosition()" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[11px] font-semibold text-slate-700 shrink-0">
@@ -3839,11 +3840,12 @@ function init() {
       const files = Array.from(fileList).slice(0, remaining);
       const c = RAW_CASES.find(x => getCaseKey(x) === key) || {};
       const boxLabel = c.box_name || key;
-      const baseSite = (c.station || '').trim();
+      const siteLabel = (c.station || '').trim();
+      const annexTag = c.ax || (c.category === 'POWER' ? 'TRONG ANNEX' : '');
       const scopeTag = scope === 'ISSUE'
         ? `[THIẾU/SAI${refLabel ? ': ' + refLabel : ''}]`
         : (scope === 'EXTRA' ? `[DƯ/NGOÀI PL${refLabel ? ': ' + refLabel : ''}]` : '');
-      const siteLabel = [baseSite, scopeTag].filter(Boolean).join(' · ');
+      const tagText = [annexTag ? `[${annexTag}]` : '', scopeTag].filter(Boolean).join(' ');
       const who = (currentUserEmail || 'user').split('@')[0];
       const ts = formatStampNow();
 
@@ -3855,6 +3857,8 @@ function init() {
         refLabel,
         boxLabel,
         siteLabel,
+        annexTag,
+        tagText,
         who,
         ts,
         scale: 1.0,
@@ -3911,10 +3915,20 @@ function init() {
 
     function updateStampPreviewText() {
       if (!pendingStampState) return;
+      const lt = document.getElementById('stampTagLine');
       const l1 = document.getElementById('stampLine1');
       const l2 = document.getElementById('stampLine2');
       const l3 = document.getElementById('stampLine3');
       const note = (document.getElementById('stampNoteInput').value || '').trim();
+      if (lt) {
+        lt.innerText = pendingStampState.tagText || '';
+        lt.classList.toggle('hidden', !pendingStampState.tagText);
+        lt.className = 'font-bold whitespace-normal break-words ' + (
+          pendingStampState.scope === 'ISSUE' ? 'text-rose-300'
+          : (pendingStampState.annexTag === 'NGOÀI ANNEX' || pendingStampState.scope === 'EXTRA' ? 'text-purple-300'
+          : (pendingStampState.annexTag === 'CÓ GIAO DƯ ANNEX' ? 'text-amber-200' : 'text-emerald-300'))
+        );
+      }
       if (l1) l1.innerText = `BOX: ${pendingStampState.boxLabel}${pendingStampState.siteLabel ? ' · ' + pendingStampState.siteLabel : ''}`;
       if (l2) l2.innerText = `${pendingStampState.ts} · ${pendingStampState.who}`;
       if (l3) {
@@ -3990,28 +4004,73 @@ function init() {
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
 
-            // Draw compact timestamp watermark
-            const lines = [
-              { text: `BOX: ${stampCfg.boxLabel}${stampCfg.siteLabel ? ' · ' + stampCfg.siteLabel : ''}`, color: '#fcd34d', bold: true },
-              { text: `${stampCfg.ts} · ${stampCfg.who}`, color: '#ffffff', bold: false }
-            ];
-            if (stampCfg.note) lines.push({ text: `Note: ${stampCfg.note}`, color: '#bae6fd', bold: false });
+            // Draw compact timestamp watermark with auto line-wrapping & Annex/Scope tag
+            const tagColor = stampCfg.scope === 'ISSUE'
+              ? '#fda4af'
+              : (stampCfg.annexTag === 'NGOÀI ANNEX' || stampCfg.scope === 'EXTRA'
+                ? '#d8b4fe'
+                : (stampCfg.annexTag === 'CÓ GIAO DƯ ANNEX' ? '#fde68a' : '#6ee7b7'));
+            const rawLines = [];
+            if (stampCfg.tagText) rawLines.push({ text: stampCfg.tagText, color: tagColor, bold: true });
+            rawLines.push({ text: `BOX: ${stampCfg.boxLabel}${stampCfg.siteLabel ? ' · ' + stampCfg.siteLabel : ''}`, color: '#fcd34d', bold: true });
+            rawLines.push({ text: `${stampCfg.ts} · ${stampCfg.who}`, color: '#ffffff', bold: false });
+            if (stampCfg.note) rawLines.push({ text: `Note: ${stampCfg.note}`, color: '#bae6fd', bold: false });
 
-            const fontSize = Math.max(12, Math.round((w / 55) * (stampCfg.scale || 1.0)));
+            const fontSize = Math.max(12, Math.round((Math.min(w, h) / 48) * (stampCfg.scale || 1.0)));
             const lineH = Math.round(fontSize * 1.32);
             const padX = Math.round(fontSize * 0.65);
             const padY = Math.round(fontSize * 0.45);
+            const maxBoxW = Math.round(w * 0.78);
+            const maxInnerW = Math.max(120, maxBoxW - padX * 2);
 
             ctx.textBaseline = 'top';
-            let maxTextW = 0;
-            lines.forEach(l => {
+            const wrappedLines = [];
+            let maxMeasuredW = 0;
+
+            rawLines.forEach(l => {
               ctx.font = `${l.bold ? 'bold ' : ''}${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-              const tw = ctx.measureText(l.text).width;
-              if (tw > maxTextW) maxTextW = tw;
+              const words = String(l.text || '').split(/(\s+)/);
+              let cur = '';
+              for (const part of words) {
+                const test = cur + part;
+                if (cur && ctx.measureText(test).width > maxInnerW) {
+                  const trimmed = cur.trimEnd();
+                  if (trimmed) {
+                    wrappedLines.push({ text: trimmed, color: l.color, bold: l.bold });
+                    maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(trimmed).width);
+                  }
+                  cur = part.trimStart();
+                } else {
+                  cur = test;
+                }
+              }
+              const rem = cur.trimEnd();
+              if (rem) {
+                // Hard-break ultra-long unbroken tokens if still wider than maxInnerW
+                if (ctx.measureText(rem).width > maxInnerW) {
+                  let chunk = '';
+                  for (const ch of rem) {
+                    if (chunk && ctx.measureText(chunk + ch).width > maxInnerW) {
+                      wrappedLines.push({ text: chunk, color: l.color, bold: l.bold });
+                      maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(chunk).width);
+                      chunk = ch;
+                    } else {
+                      chunk += ch;
+                    }
+                  }
+                  if (chunk) {
+                    wrappedLines.push({ text: chunk, color: l.color, bold: l.bold });
+                    maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(chunk).width);
+                  }
+                } else {
+                  wrappedLines.push({ text: rem, color: l.color, bold: l.bold });
+                  maxMeasuredW = Math.max(maxMeasuredW, ctx.measureText(rem).width);
+                }
+              }
             });
 
-            const boxW = Math.min(w - 16, Math.round(maxTextW + padX * 2));
-            const boxH = Math.round(lines.length * lineH + padY * 2);
+            const boxW = Math.min(maxBoxW, Math.round(maxMeasuredW + padX * 2));
+            const boxH = Math.round(wrappedLines.length * lineH + padY * 2);
             let bx = Math.round(w * 0.02);
             let by = Math.round(h - boxH - h * 0.02);
             if (stampCfg.xRatio !== null && stampCfg.yRatio !== null) {
@@ -4019,16 +4078,16 @@ function init() {
               by = Math.min(Math.max(4, Math.round(stampCfg.yRatio * h)), Math.max(4, h - boxH - 4));
             }
 
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.74)';
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
             ctx.beginPath();
             if (ctx.roundRect) ctx.roundRect(bx, by, boxW, boxH, Math.round(fontSize * 0.45));
             else ctx.rect(bx, by, boxW, boxH);
             ctx.fill();
 
-            lines.forEach((l, i) => {
+            wrappedLines.forEach((l, i) => {
               ctx.font = `${l.bold ? 'bold ' : ''}${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
               ctx.fillStyle = l.color;
-              ctx.fillText(l.text, bx + padX, by + padY + i * lineH, boxW - padX * 2);
+              ctx.fillText(l.text, bx + padX, by + padY + i * lineH);
             });
 
             let q = quality;
