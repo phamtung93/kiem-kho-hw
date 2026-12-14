@@ -356,6 +356,12 @@
             <span>Có ảnh</span>
             <span class="font-mono" id="badgeAdminPhoto">(0)</span>
           </button>
+          <button type="button" onclick="toggleAdminQuickFilter('NO_PHOTO')" id="btnAdminNoPhoto"
+                  class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-800 flex items-center gap-1">
+            <i class="fa-solid fa-image text-[10px]"></i>
+            <span>Không có ảnh</span>
+            <span class="font-mono" id="badgeAdminNoPhoto">(0)</span>
+          </button>
           <button type="button" onclick="toggleAdminQuickFilter('OUT_ANNEX')" id="btnAdminOutAnnex"
                   class="px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-[11px] font-bold text-purple-800 flex items-center gap-1">
             <i class="fa-solid fa-tag text-[10px]"></i>
@@ -2730,6 +2736,7 @@ function init() {
       adminQuickFilter = (adminQuickFilter === mode) ? 'NONE' : mode;
       const map = [
         ['HAS_PHOTO', 'btnAdminHasPhoto', 'bg-indigo-600 text-white border-indigo-600', 'bg-indigo-50/70 text-indigo-800 border-indigo-200'],
+        ['NO_PHOTO', 'btnAdminNoPhoto', 'bg-amber-600 text-white border-amber-600', 'bg-amber-50/70 text-amber-800 border-amber-200'],
         ['OUT_ANNEX', 'btnAdminOutAnnex', 'bg-purple-600 text-white border-purple-600', 'bg-purple-50/70 text-purple-800 border-purple-200'],
         ['UNCHECKED_PARTS', 'btnAdminUncheckedParts', 'bg-rose-600 text-white border-rose-600', 'bg-rose-50/70 text-rose-800 border-rose-200']
       ];
@@ -3317,6 +3324,7 @@ function init() {
       let okCount = 0;
       let issueCount = 0;
       let adminPhotoCnt = 0;
+      let adminNoPhotoCnt = 0;
       let adminOutAnnexCnt = 0;
       let adminUncheckedPartsCnt = 0;
 
@@ -3339,13 +3347,16 @@ function init() {
           catCounts[c.category].checked++;
         }
         if (stObj && Number(stObj.photoCount || 0) > 0) adminPhotoCnt++;
+        else adminNoPhotoCnt++;
         if (c.ax === 'NGOÀI ANNEX' || c.ax === 'CÓ HÀNG NGOÀI ANNEX') adminOutAnnexCnt++;
         if (hasUncheckedPartsAfterCheck(c, stObj)) adminUncheckedPartsCnt++;
       });
       const bPh = document.getElementById('badgeAdminPhoto');
+      const bNp = document.getElementById('badgeAdminNoPhoto');
       const bOa = document.getElementById('badgeAdminOutAnnex');
       const bUp = document.getElementById('badgeAdminUncheckedParts');
       if (bPh) bPh.innerText = `(${adminPhotoCnt})`;
+      if (bNp) bNp.innerText = `(${adminNoPhotoCnt})`;
       if (bOa) bOa.innerText = `(${adminOutAnnexCnt})`;
       if (bUp) bUp.innerText = `(${adminUncheckedPartsCnt})`;
 
@@ -3432,6 +3443,7 @@ function init() {
         if (currentUserRole === 'admin' && adminQuickFilter !== 'NONE') {
           const stObj = checkState[key];
           if (adminQuickFilter === 'HAS_PHOTO' && !(stObj && Number(stObj.photoCount || 0) > 0)) return false;
+          if (adminQuickFilter === 'NO_PHOTO' && (stObj && Number(stObj.photoCount || 0) > 0)) return false;
           if (adminQuickFilter === 'OUT_ANNEX' && c.ax !== 'NGOÀI ANNEX' && c.ax !== 'CÓ HÀNG NGOÀI ANNEX') return false;
           if (adminQuickFilter === 'UNCHECKED_PARTS' && !hasUncheckedPartsAfterCheck(c, stObj)) return false;
         }
