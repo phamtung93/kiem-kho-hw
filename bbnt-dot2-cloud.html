@@ -1277,6 +1277,19 @@
           });
         }
       });
+
+      // Đảm bảo mỗi Box có 1 key duy nhất (tránh trùng Case #1..#5 giữa SDPA0013H và SDPA2353H)
+      const seenKeys = new Set();
+      cases.forEach((c, idx) => {
+        if (!c) return;
+        const baseKey = c.category + '__' + c.case_no;
+        if (seenKeys.has(baseKey)) {
+          const uniq = (c.box_name && String(c.box_name).trim()) || ('DUP_' + idx);
+          c._caseKey = c.category + '__BOX_' + uniq;
+        } else {
+          seenKeys.add(baseKey);
+        }
+      });
     }
 
     function getActiveSourceCases() {
@@ -1928,6 +1941,7 @@ function init() {
     }
 
     function getCaseKey(c) {
+      if (c && c._caseKey) return c._caseKey;
       return c.category + '__' + c.case_no;
     }
 
