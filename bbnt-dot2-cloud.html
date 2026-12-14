@@ -1397,24 +1397,58 @@
         } catch (e) {}
       }
       let photos = [];
+      let photoMetas = [];
       if (fbDb) {
         try {
           const snap = await fbDb.collection('dot2_checks').doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
-          snap.forEach(doc => { if (doc.data() && doc.data().dataUrl) photos.push(doc.data().dataUrl); });
+          snap.forEach(doc => {
+            const pd = doc.data();
+            if (pd && pd.dataUrl) {
+              photos.push(pd.dataUrl);
+              photoMetas.push({
+                scope: pd.scope || 'BOX',
+                refIndex: Number(pd.refIndex ?? -1),
+                refLabel: pd.refLabel || '',
+                note: pd.note || '',
+                stampedAt: pd.stampedAt || '',
+                uploadedBy: pd.uploadedBy || ''
+              });
+            }
+          });
         } catch (e) {}
       }
       const payload = {
         secret: 'ftel_dot2_power_sync_2026',
         boxName: c.box_name || '',
         caseNo: c.case_no || '',
+        plNo: c.pl_no || '',
+        plCase: c.pl_case || '',
+        station: c.station || '',
+        annexStatus: c.ax || 'TRONG ANNEX',
+        siteSource: c.site_src || '',
+        bbntSite: c.bbnt_site || '',
+        plNote: c.pl_note || '',
+        isShared: Boolean(c.is_shared),
+        sharedGroup: c.shared_group || '',
+        sharedCns: Array.isArray(c.shared_cns) ? c.shared_cns : [],
+        isFromPlOnly: Boolean(c.is_from_pl_only),
         status: st.status || 'MISSING',
         note: st.note || '',
         checkedBy: st.checkedBy || currentUserEmail || '',
         checkedAtText: st.checkedAtText || new Date().toLocaleString('vi-VN'),
         partChecks: st.partChecks || {},
         extraItems: st.extraItems || [],
-        items: (c.items || []).map(it => ({ model: it.model || '', part_no: it.part_no || '', qty: it.qty || '' })),
-        photos
+        items: (c.items || []).map(it => ({
+          model: it.model || '',
+          part_no: it.part_no || '',
+          desc: it.desc || '',
+          qty: it.qty || '',
+          uom: it.uom || '',
+          sn: it.sn || '',
+          ax: it.ax || 'TRONG ANNEX'
+        })),
+        photos,
+        photoMetas
       };
       try {
         await fetch(webhookUrl, {
@@ -4503,7 +4537,17 @@ function init() {
             try {
               const snap = await fbDb.collection('dot2_checks').doc(k).collection('photos').orderBy('uploadedAt', 'asc').get();
               const arr = [];
-              snap.forEach(doc => { if (doc.data() && doc.data().dataUrl) arr.push(doc.data().dataUrl); });
+              snap.forEach(doc => {
+                const pd = doc.data();
+                if (pd && pd.dataUrl) {
+                  arr.push({
+                    dataUrl: pd.dataUrl,
+                    scope: pd.scope || 'BOX',
+                    refIndex: Number(pd.refIndex ?? -1),
+                    refLabel: pd.refLabel || ''
+                  });
+                }
+              });
               if (arr.length > 0) photosByBox[k] = arr;
             } catch (e) {}
           }));
@@ -4523,7 +4567,8 @@ function init() {
           'Số Serial Number', 'Điểm lắp (Site)', 'Contract No', 'P/L No', 'Pallet / Case No',
           'Box Name', 'Container No', 'Vận đơn', 'Ghi chú', 'Nhân sự',
           'Trạng thái Box', 'Check Vật Tư', 'SL Thực Tế', 'SN Thực Tế',
-          'Vật Tư Ngoài PL', 'Ghi Chú Kiểm Kê', 'Người Check', 'Thời Gian'
+          'Vật Tư Ngoài PL', 'Ghi Chú Kiểm Kê', 'Người Check', 'Thời Gian',
+          'Phân Loại Annex', 'Nguồn Map Site / Gộp Box'
         ];
         for (let p = 0; p < maxPhotos; p++) headers.push(`Ảnh ${p + 1}`);
         const hdrRow = ws.addRow(headers);
@@ -4533,7 +4578,7 @@ function init() {
         hdrRow.height = 26;
         ws.views = [{ state: 'frozen', ySplit: 2 }];
 
-        const widths = [10, 20, 34, 10, 8, 15, 24, 24, 16, 22, 14, 16, 15, 14, 20, 16, 15, 16, 10, 22, 28, 26, 20, 16];
+        const widths = [10, 20, 34, 10, 8, 15, 24, 24, 16, 22, 14, 16, 15, 14, 20, 16, 15, 16, 10, 22, 28, 26, 20, 16, 20, 34];
         for (let p = 0; p < maxPhotos; p++) widths.push(18);
         ws.columns = widths.map(w => ({ width: w }));
 
@@ -4556,8 +4601,10 @@ function init() {
               : (pc.status === 'OK' ? 'ĐỦ' : (stObj.status === 'OK' ? 'CÓ' : 'CHƯA KIỂM'));
             const partNoteMerged = [pc.note ? `[Part #${idx + 1}] ${pc.note}` : '', idx === 0 ? (stObj.note || '') : ''].filter(Boolean).join('\n');
 
+            const srcSiteNote = c.is_shared ? `DÙNG CHUNG: ${c.shared_group || ''}` : (c.site_src || '');
+            const annexItemTag = it.ax || c.ax || 'TRONG ANNEX';
             const row = ws.addRow([
-              meta.bbntMuc || '',
+              meta.bbntMuc || (c.is_from_pl_only ? 'Thiếu BBNT' : ''),
               it.model || it.part_no || '',
               it.desc || '',
               it.uom || 'pcs',
@@ -4565,9 +4612,9 @@ function init() {
               'Huawei / Trung Quốc',
               it.sn || '',
               meta.site || meta.station || '',
-              c.contract_no || '',
+              c.contract_no || '0Y07042600100S',
               c.pl_no || '',
-              c.case_no || '',
+              c.pl_case || c.case_no || '',
               c.box_name || '',
               c.container_no || '',
               c.bl_no || '',
@@ -4580,31 +4627,50 @@ function init() {
               idx === 0 ? extraSummary : '',
               partNoteMerged,
               idx === 0 ? (stObj.checkedBy || '') : '',
-              idx === 0 ? (stObj.checkedAtText || '') : ''
+              idx === 0 ? (stObj.checkedAtText || '') : '',
+              annexItemTag,
+              idx === 0 ? srcSiteNote : ''
             ]);
             row.alignment = { vertical: 'top', wrapText: true };
-            if (idx === 0 && boxPhotos.length > 0) {
+            // Nhúng ảnh đúng dòng: ảnh ISSUE của part idx trên dòng part idx; ảnh BOX tổng quan trên dòng idx === 0
+            const rowPhotos = [
+              ...(idx === 0 ? boxPhotos.filter(p => p.scope === 'BOX') : []),
+              ...boxPhotos.filter(p => p.scope === 'ISSUE' && p.refIndex === idx)
+            ];
+            if (rowPhotos.length > 0) {
               row.height = 75;
-              boxPhotos.forEach((dataUrl, pIdx) => {
+              rowPhotos.forEach((pObj, pIdx) => {
                 try {
-                  const b64 = dataUrl.split(',')[1];
+                  const b64 = pObj.dataUrl.split(',')[1];
                   if (!b64) return;
                   const imgId = wb.addImage({ base64: b64, extension: 'jpeg' });
-                  ws.addImage(imgId, { tl: { col: 24 + pIdx, row: row.number - 1 }, ext: { width: 110, height: 85 } });
+                  ws.addImage(imgId, { tl: { col: 26 + pIdx, row: row.number - 1 }, ext: { width: 110, height: 85 } });
                 } catch (e) {}
               });
             }
           });
 
-          extraItems.forEach(ex => {
+          extraItems.forEach((ex, exIdx) => {
             const exRow = ws.addRow([
               '[NGOÀI PL]', ex.model || 'Vật tư ngoài PL', ex.desc || 'Phát sinh ngoài PL', 'pcs', ex.qty || 1,
-              '', ex.sn || '', meta.site || meta.station || '', c.contract_no || '', c.pl_no || '',
-              c.case_no || '', c.box_name || '', '', '', ex.note || '', stObj.checkedBy || '',
+              '', ex.sn || '', meta.site || meta.station || '', c.contract_no || '0Y07042600100S', c.pl_no || '',
+              c.pl_case || c.case_no || '', c.box_name || '', '', '', ex.note || '', stObj.checkedBy || '',
               statusText, 'NGOÀI PL (DƯ)', ex.qty || 1, ex.sn || '', ex.note || '', stObj.note || '',
-              stObj.checkedBy || '', stObj.checkedAtText || ''
+              stObj.checkedBy || '', stObj.checkedAtText || '', 'HÀNG DƯ / NGOÀI PL', c.site_src || ''
             ]);
             exRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3E8FF' } };
+            const exPhotos = boxPhotos.filter(p => p.scope === 'EXTRA' && p.refIndex === exIdx);
+            if (exPhotos.length > 0) {
+              exRow.height = 75;
+              exPhotos.forEach((pObj, pIdx) => {
+                try {
+                  const b64 = pObj.dataUrl.split(',')[1];
+                  if (!b64) return;
+                  const imgId = wb.addImage({ base64: b64, extension: 'jpeg' });
+                  ws.addImage(imgId, { tl: { col: 26 + pIdx, row: exRow.number - 1 }, ext: { width: 110, height: 85 } });
+                } catch (e) {}
+              });
+            }
           });
         });
 
