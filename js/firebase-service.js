@@ -591,17 +591,39 @@ function startConfigRealtimeListener() {
   });
 }
 
+let _stickyObserver = null;
+let _headerResizeObserver = null;
+
 function setupStickyBarObserver() {
   const sentinel = document.getElementById('stickySentinel');
   const bar = document.getElementById('stickyControlBar');
   const topBtn = document.getElementById('btnScrollTopQuick');
-  if (!sentinel || !bar || typeof IntersectionObserver === 'undefined') return;
-  const obs = new IntersectionObserver((entries) => {
-    const stuck = !entries[0].isIntersecting;
-    bar.classList.toggle('is-stuck', stuck);
-    if (topBtn) topBtn.classList.toggle('hidden', !stuck);
-  }, { threshold: 0, rootMargin: '-46px 0px 0px 0px' });
-  obs.observe(sentinel);
+  const headerWrap = document.getElementById('topStickyHeaderWrap');
+  const progressWrap = document.getElementById('globalProgressWrap');
+  if (!sentinel || !bar) return;
+
+  const syncStickyOffset = () => {
+    const h = headerWrap ? Math.ceil(headerWrap.getBoundingClientRect().height) : 46;
+    const barTop = h + 2;
+    bar.style.top = `${barTop}px`;
+    if (progressWrap) progressWrap.style.top = `${h}px`;
+    if (typeof IntersectionObserver !== 'undefined') {
+      if (_stickyObserver) _stickyObserver.disconnect();
+      _stickyObserver = new IntersectionObserver((entries) => {
+        const stuck = !entries[0].isIntersecting;
+        bar.classList.toggle('is-stuck', stuck);
+        if (topBtn) topBtn.classList.toggle('hidden', !stuck);
+      }, { threshold: 0, rootMargin: `-${barTop}px 0px 0px 0px` });
+      _stickyObserver.observe(sentinel);
+    }
+  };
+
+  syncStickyOffset();
+  if (headerWrap && typeof ResizeObserver !== 'undefined') {
+    if (_headerResizeObserver) _headerResizeObserver.disconnect();
+    _headerResizeObserver = new ResizeObserver(syncStickyOffset);
+    _headerResizeObserver.observe(headerWrap);
+  }
 }
 
 function openUserMgmtModal() {
