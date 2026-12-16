@@ -73,25 +73,29 @@ function b64ToBytes(b64) {
   return bytes;
 }
 
-async function decryptPayloadWithSecret(secret) {
+async function decryptObjectWithSecret(secret, payloadObj) {
   if (!window.crypto || !window.crypto.subtle) {
     throw new Error('Trình duyệt không hỗ trợ WebCrypto HTTPS.');
   }
   const enc = new TextEncoder();
   const baseKey = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveKey']);
   const aesKey = await crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: b64ToBytes(ENC_PAYLOAD.s), iterations: 100000, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt: b64ToBytes(payloadObj.s), iterations: 100000, hash: 'SHA-256' },
     baseKey,
     { name: 'AES-GCM', length: 256 },
     false,
     ['decrypt']
   );
   const plainBuf = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: b64ToBytes(ENC_PAYLOAD.i) },
+    { name: 'AES-GCM', iv: b64ToBytes(payloadObj.i) },
     aesKey,
-    b64ToBytes(ENC_PAYLOAD.c)
+    b64ToBytes(payloadObj.c)
   );
   return JSON.parse(new TextDecoder().decode(plainBuf));
+}
+
+async function decryptPayloadWithSecret(secret) {
+  return decryptObjectWithSecret(secret, ENC_PAYLOAD);
 }
 
 function updateHeaderUserUI() {
@@ -331,8 +335,12 @@ async function onFirebaseSignedIn(user) {
   }
   const cfgData = cfgDoc.data() || {};
   window.googleSheetWebhookUrl = (cfgData.googleSheetWebhookUrl || '').trim();
+  window.googleSheetSecret = (cfgData.googleSheetSecret || '').trim();
   enableIpDwdm = Boolean(cfgData.enableIpDwdm);
-  RAW_CASES = await decryptPayloadWithSecret(cfgData.decryptSecret);
+  RAW_CASES = await decryptObjectWithSecret(cfgData.decryptSecret, ENC_PAYLOAD);
+  if (typeof ENC_XLS_ACTUALS !== 'undefined' && ENC_XLS_ACTUALS && ENC_XLS_ACTUALS.c) {
+    XLS_BOX_ACTUALS = await decryptObjectWithSecret(cfgData.decryptSecret, ENC_XLS_ACTUALS);
+  }
   reconcilePowerHcmMaster(RAW_CASES);
 
   const overlay = document.getElementById('authGateOverlay');
@@ -571,6 +579,7 @@ function startConfigRealtimeListener() {
     if (!doc.exists) return;
     const d = doc.data() || {};
     window.googleSheetWebhookUrl = (d.googleSheetWebhookUrl || '').trim();
+    window.googleSheetSecret = (d.googleSheetSecret || '').trim();
     const nextIpDwdm = Boolean(d.enableIpDwdm);
     if (nextIpDwdm !== enableIpDwdm) {
       enableIpDwdm = nextIpDwdm;
@@ -691,7 +700,7 @@ async function syncBoxToGoogleSheet(key, showFeedback = false, preloadedPhotos =
     } catch (e) {}
   }
   const payload = {
-    secret: 'ftel_dot2_power_sync_2026',
+    secret: window.googleSheetSecret || '',
     boxName: c.box_name || '',
     caseNo: c.case_no || '',
     plNo: c.pl_no || '',

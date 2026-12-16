@@ -1,5 +1,5 @@
-{
-  "version": "2026.12.16-01",
-  "updatedAt": "2026-12-16T09:55:00+07:00",
-  "notes": "Tối ưu chụp ảnh, đồng bộ docChanges(), tách module & quản lý version"
+﻿{
+    "version":  "2026.12.16-02",
+    "updatedAt":  "2026-12-16T10:23:04+07:00",
+    "notes":  "Bảo mật Mức 1 (isApproved Rules, mã hóa XLS_BOX_ACTUALS, ẩn webhook secret) \u0026 badge Latest/Need reload"
 }

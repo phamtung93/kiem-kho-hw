@@ -1,4 +1,4 @@
-// Core App State, Locks, Filtering, Case List & Detail Modal
+﻿// Core App State, Locks, Filtering, Case List & Detail Modal
 function initStorage() {
   // 1. Thử đọc từ localStorage
   let loaded = false;
@@ -188,7 +188,7 @@ async function confirmResetChecklist() {
             method: 'POST',
             mode: 'no-cors',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ secret: 'ftel_dot2_power_sync_2026', action: 'clear_all' })
+            body: JSON.stringify({ secret: window.googleSheetSecret || '', action: 'clear_all' })
           });
         } catch (e) {}
       }
@@ -1997,21 +1997,50 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2026.12.16-01';
+const APP_VERSION = '2026.12.16-02';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;
 
+function updateVersionBadgeUI(status, remoteVer = '') {
+  const badge = document.getElementById('appVersionBadge');
+  if (!badge) return;
+  if (status === 'latest') {
+    badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-900/70 text-emerald-300 border border-emerald-700 shrink-0';
+    badge.innerHTML = `<i class="fa-solid fa-check text-[9px]"></i><span>v${APP_VERSION} · Latest</span>`;
+    badge.title = `Bạn đang dùng phiên bản mới nhất (v${APP_VERSION})`;
+    badge.onclick = null;
+  } else if (status === 'outdated') {
+    badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-300 cursor-pointer animate-pulse shrink-0';
+    badge.innerHTML = `<i class="fa-solid fa-arrows-rotate text-[9px]"></i><span>v${APP_VERSION} · Need reload</span>`;
+    badge.title = `Có bản mới v${remoteVer} — bấm để tải lại trang`;
+    badge.onclick = reloadToLatestVersion;
+  } else {
+    badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0';
+    badge.innerText = `v${APP_VERSION}`;
+    badge.title = `Phiên bản đang chạy: v${APP_VERSION}`;
+    badge.onclick = null;
+  }
+}
+
 async function checkAppVersion() {
-  if (location.protocol === 'file:') return;
+  if (location.protocol === 'file:') {
+    updateVersionBadgeUI('idle');
+    return;
+  }
   _lastVersionCheckAt = Date.now();
   try {
     const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
     const remoteVer = (data && data.version) ? String(data.version).trim() : '';
-    if (!remoteVer || remoteVer === APP_VERSION) return;
+    if (!remoteVer) return;
+    if (remoteVer === APP_VERSION) {
+      updateVersionBadgeUI('latest');
+      return;
+    }
     _latestRemoteVersion = remoteVer;
+    updateVersionBadgeUI('outdated', remoteVer);
     if (_dismissedVersion === remoteVer) return;
     const banner = document.getElementById('appUpdateBanner');
     const txt = document.getElementById('appUpdateText');
