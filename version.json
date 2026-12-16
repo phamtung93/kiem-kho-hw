@@ -1,0 +1,5 @@
+{
+  "version": "2026.12.16-01",
+  "updatedAt": "2026-12-16T09:55:00+07:00",
+  "notes": "Tối ưu chụp ảnh, đồng bộ docChanges(), tách module & quản lý version"
+}
