@@ -1997,27 +1997,51 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2026.12.16-03';
+const APP_VERSION = '2026.12.17-01';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;
 
+function toggleMobileHeaderMenu(ev) {
+  if (ev) ev.stopPropagation();
+  const menu = document.getElementById('mobileHeaderMenu');
+  if (!menu) return;
+  menu.classList.toggle('hidden');
+}
+
+function closeMobileHeaderMenu() {
+  const menu = document.getElementById('mobileHeaderMenu');
+  if (menu) menu.classList.add('hidden');
+}
+
+document.addEventListener('click', (ev) => {
+  const wrap = document.getElementById('mobileHeaderMenuWrap');
+  const menu = document.getElementById('mobileHeaderMenu');
+  if (menu && !menu.classList.contains('hidden') && wrap && !wrap.contains(ev.target)) {
+    menu.classList.add('hidden');
+  }
+});
+
 function updateVersionBadgeUI(status, remoteVer = '') {
   const badge = document.getElementById('appVersionBadge');
+  const mobVer = document.getElementById('mobileMenuVersionInfo');
+  if (mobVer) {
+    mobVer.innerText = status === 'outdated' ? `v${APP_VERSION} -> v${remoteVer}` : (status === 'latest' ? `v${APP_VERSION} · Latest` : `v${APP_VERSION}`);
+  }
   if (!badge) return;
   if (status === 'latest') {
     badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-900/70 text-emerald-300 border border-emerald-700 shrink-0';
-    badge.innerHTML = `<i class="fa-solid fa-check text-[9px]"></i><span>v${APP_VERSION} · Latest</span>`;
+    badge.innerHTML = `<i class="fa-solid fa-check text-[9px]"></i><span class="hidden sm:inline">v${APP_VERSION} · </span><span>Latest</span>`;
     badge.title = `Bạn đang dùng phiên bản mới nhất (v${APP_VERSION})`;
     badge.onclick = null;
   } else if (status === 'outdated') {
     badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-400 hover:bg-amber-300 text-slate-950 border border-amber-300 cursor-pointer animate-pulse shrink-0';
-    badge.innerHTML = `<i class="fa-solid fa-arrows-rotate text-[9px]"></i><span>v${APP_VERSION} · Need reload</span>`;
+    badge.innerHTML = `<i class="fa-solid fa-arrows-rotate text-[9px]"></i><span class="hidden sm:inline">v${APP_VERSION} · </span><span>Reload</span>`;
     badge.title = `Có bản mới v${remoteVer} — bấm để tải lại trang`;
     badge.onclick = reloadToLatestVersion;
   } else {
     badge.className = 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0';
-    badge.innerText = `v${APP_VERSION}`;
+    badge.innerHTML = `<span class="hidden sm:inline">v</span><span>${APP_VERSION.slice(-5)}</span>`;
     badge.title = `Phiên bản đang chạy: v${APP_VERSION}`;
     badge.onclick = null;
   }

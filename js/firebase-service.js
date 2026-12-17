@@ -102,24 +102,30 @@ function updateHeaderUserUI() {
   const badge = document.getElementById('cloudStatusBadge');
   const roleEl = document.getElementById('userRoleBadge');
   const userMgmtBtn = document.getElementById('btnUserMgmt');
+  const userMgmtMob = document.getElementById('btnUserMgmtMobile');
   if (userMgmtBtn) {
     if (currentUserRole === 'admin') userMgmtBtn.classList.remove('hidden');
     else userMgmtBtn.classList.add('hidden');
+  }
+  if (userMgmtMob) {
+    if (currentUserRole === 'admin') userMgmtMob.classList.remove('hidden');
+    else userMgmtMob.classList.add('hidden');
   }
   const adminFilterBar = document.getElementById('adminQuickFilterBar');
   if (adminFilterBar) {
     adminFilterBar.classList.toggle('hidden', currentUserRole !== 'admin');
   }
   if (badge) {
-    badge.classList.remove('hidden');
-    badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700';
+    badge.className = 'hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700 shrink-0';
     badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Cloud Live';
   }
+  const roleTxt = currentUserRole === 'admin' ? 'ADMIN' : (currentUserRole === 'checker' ? 'KIỂM KÊ' : 'CHỈ XEM');
   if (roleEl) {
     roleEl.classList.remove('hidden');
-    const roleTxt = currentUserRole === 'admin' ? 'ADMIN' : (currentUserRole === 'checker' ? 'KIỂM KÊ' : 'CHỈ XEM');
     roleEl.innerText = `${currentUserEmail} (${roleTxt})`;
   }
+  const mobUser = document.getElementById('mobileMenuUserInfo');
+  if (mobUser) mobUser.innerText = `${currentUserEmail} (${roleTxt})`;
 }
 
 const EDIT_LOCK_TTL_MS = 5 * 60 * 1000;
@@ -238,9 +244,19 @@ function updateAdminPendingUI() {
   ])).filter(Boolean).sort();
   const cnt = merged.length;
   const badge = document.getElementById('pendingUsersBadge');
+  const badgeMob = document.getElementById('pendingUsersBadgeMobile');
+  const dotMob = document.getElementById('pendingUsersBadgeMobileDot');
+  const txtCnt = cnt > 9 ? '9+' : String(cnt);
   if (badge) {
-    badge.innerText = cnt > 9 ? '9+' : String(cnt);
+    badge.innerText = txtCnt;
     badge.classList.toggle('hidden', cnt === 0);
+  }
+  if (badgeMob) {
+    badgeMob.innerText = txtCnt;
+    badgeMob.classList.toggle('hidden', cnt === 0);
+  }
+  if (dotMob) {
+    dotMob.classList.toggle('hidden', cnt === 0);
   }
   const banner = document.getElementById('adminPendingBanner');
   const txt = document.getElementById('adminPendingText');

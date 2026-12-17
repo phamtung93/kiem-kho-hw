@@ -1,5 +1,5 @@
 ﻿{
-    "version":  "2026.12.16-03",
-    "updatedAt":  "2026-12-16T14:27:42+07:00",
-    "notes":  "Sửa layout header \u0026 sticky bar chống đè chữ trên iPhone 14 Pro Max (acc Admin)"
+    "version":  "2026.12.17-01",
+    "updatedAt":  "2026-12-17T09:53:08+07:00",
+    "notes":  "Tối ưu header 1 hàng + nút Menu sổ xuống gọn đẹp trên mobile"
 }

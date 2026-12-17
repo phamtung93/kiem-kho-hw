@@ -175,21 +175,18 @@
     </div>
   </div>
 
-  <!-- Header gọn, không đè chức năng trên mobile + Banner cập nhật -->
+  <!-- Header 1 hàng duy nhất trên mọi thiết bị + Menu sổ xuống cho mobile -->
   <div id="topStickyHeaderWrap" class="sticky top-0 z-30 no-print">
     <header class="bg-slate-900 text-white border-b border-slate-800">
-      <div class="max-w-7xl mx-auto px-2.5 py-1.5 sm:px-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1">
-        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-initial">
+      <div class="max-w-7xl mx-auto px-2.5 py-1.5 sm:px-5 flex items-center justify-between gap-2 flex-nowrap">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
           <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">ĐỒNG KIỂM BBNT ĐỢT 2 <span class="hidden sm:inline">· CLOUD</span></h1>
-        </div>
-
-        <div class="order-3 w-full sm:order-none sm:w-auto pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-800/80 flex items-center gap-1.5 flex-wrap sm:flex-nowrap sm:mr-auto min-w-0">
-          <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0" title="Phiên bản đang chạy">v2026.12.16-03</span>
-          <span id="cloudStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 max-w-[170px] sm:max-w-none truncate">
+          <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0" title="Phiên bản đang chạy">v2026.12.17-01</span>
+          <span id="cloudStatusBadge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
             <i class="fa-solid fa-cloud"></i> Offline
           </span>
-          <span id="userRoleBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-900/60 text-blue-200 border border-blue-700 max-w-full truncate"></span>
+          <span id="userRoleBadge" class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-900/60 text-blue-200 border border-blue-700 max-w-[220px] truncate"></span>
         </div>
 
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -203,17 +200,51 @@
             </button>
           </div>
 
-          <button id="btnUserMgmt" onclick="openUserMgmtModal()" class="hidden relative w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-indigo-700 border border-slate-700 text-indigo-300 hover:text-white rounded-lg text-xs sm:text-sm flex items-center justify-center transition active:scale-95" title="Quản lý Phân quyền User">
-            <i class="fa-solid fa-users-gear"></i>
-            <span id="pendingUsersBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
-          </button>
-          <button onclick="openExportModal()" class="w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-xs sm:text-sm flex items-center justify-center transition active:scale-95" title="Xuất Báo Cáo / Excel">
-            <i class="fa-solid fa-file-export"></i>
-          </button>
-          <button onclick="openResetModal()" class="w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-rose-700 border border-slate-700 text-slate-300 hover:text-white rounded-lg text-xs sm:text-sm flex items-center justify-center transition active:scale-95" title="Đặt lại kiểm đếm">
-            <i class="fa-solid fa-trash-can"></i>
-          </button>
-          <button onclick="logoutAuth()" class="w-7 h-7 sm:w-8 sm:h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white rounded-lg text-xs sm:text-sm flex items-center justify-center transition active:scale-95" title="Đăng xuất / Khóa"><i class="fa-solid fa-right-from-bracket"></i></button>
+          <!-- Desktop actions -->
+          <div class="hidden sm:flex items-center gap-1.5">
+            <button id="btnUserMgmt" onclick="openUserMgmtModal()" class="hidden relative w-8 h-8 bg-slate-800 hover:bg-indigo-700 border border-slate-700 text-indigo-300 hover:text-white rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Quản lý Phân quyền User">
+              <i class="fa-solid fa-users-gear"></i>
+              <span id="pendingUsersBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
+            </button>
+            <button onclick="openExportModal()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Xuất Báo Cáo / Excel">
+              <i class="fa-solid fa-file-export"></i>
+            </button>
+            <button onclick="openResetModal()" class="w-8 h-8 bg-slate-800 hover:bg-rose-700 border border-slate-700 text-slate-300 hover:text-white rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Đặt lại kiểm đếm">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+            <button onclick="logoutAuth()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Đăng xuất / Khóa"><i class="fa-solid fa-right-from-bracket"></i></button>
+          </div>
+
+          <!-- Mobile dropdown menu -->
+          <div class="relative sm:hidden" id="mobileHeaderMenuWrap">
+            <button id="btnMobileHeaderMenu" type="button" onclick="toggleMobileHeaderMenu(event)" class="relative w-8 h-7 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-xs flex items-center justify-center transition active:scale-95" title="Menu chức năng">
+              <i class="fa-solid fa-bars"></i>
+              <span id="pendingUsersBadgeMobileDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-900"></span>
+            </button>
+            <div id="mobileHeaderMenu" class="hidden absolute right-0 mt-2 w-60 bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs">
+              <div class="px-3 py-2 border-b border-slate-100 bg-slate-50/80 rounded-t-xl space-y-1">
+                <div id="mobileMenuUserInfo" class="font-bold text-slate-800 truncate">Chưa đăng nhập</div>
+                <div class="flex items-center justify-between text-[10px]">
+                  <span id="mobileMenuCloudInfo" class="text-emerald-700 font-semibold">● Cloud Live</span>
+                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2026.12.16-03</span>
+                </div>
+              </div>
+              <button id="btnUserMgmtMobile" type="button" onclick="closeMobileHeaderMenu(); openUserMgmtModal();" class="hidden w-full text-left px-3 py-2.5 hover:bg-indigo-50 text-indigo-700 font-semibold flex items-center justify-between">
+                <span><i class="fa-solid fa-users-gear w-4 mr-1.5"></i>Quản lý Phân quyền</span>
+                <span id="pendingUsersBadgeMobile" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">0</span>
+              </button>
+              <button type="button" onclick="closeMobileHeaderMenu(); openExportModal();" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 text-slate-700 font-medium flex items-center">
+                <i class="fa-solid fa-file-export w-4 mr-1.5 text-blue-600"></i>Xuất Báo Cáo / Excel
+              </button>
+              <button type="button" onclick="closeMobileHeaderMenu(); openResetModal();" class="w-full text-left px-3 py-2.5 hover:bg-rose-50 text-rose-700 font-medium flex items-center">
+                <i class="fa-solid fa-trash-can w-4 mr-1.5"></i>Đặt lại kiểm đếm
+              </button>
+              <div class="my-1 border-t border-slate-100"></div>
+              <button type="button" onclick="closeMobileHeaderMenu(); logoutAuth();" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 text-slate-600 font-medium flex items-center">
+                <i class="fa-solid fa-right-from-bracket w-4 mr-1.5"></i>Đăng xuất / Khóa
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -272,7 +303,7 @@
     <div id="stickySentinel" class="h-px w-full -mb-2.5 pointer-events-none"></div>
 
     <!-- Thanh Quét Live + Tìm kiếm + Lọc Trạm/Trạng thái: tự động dính gọn dưới Header khi cuộn -->
-    <div id="stickyControlBar" class="sticky top-[74px] sm:top-[46px] z-20 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200">
+    <div id="stickyControlBar" class="sticky top-[46px] z-20 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200">
       <!-- Phần 1: Ô tìm kiếm + Nút Quét Live -->
       <div class="p-2.5 sticky-compact-pad flex gap-2">
         <div class="relative flex-1">
@@ -970,10 +1001,10 @@
   <input id="boxPhotoInput" type="file" accept="image/*" capture="environment" multiple class="hidden">
   <input id="boxGalleryInput" type="file" accept="image/*" multiple class="hidden">
 
-  <script src="./data/dot2-data.js?v=2026.12.16-03"></script>
-  <script src="./js/firebase-service.js?v=2026.12.16-03"></script>
-  <script src="./js/media-scanner.js?v=2026.12.16-03"></script>
-  <script src="./js/excel-export.js?v=2026.12.16-03"></script>
-  <script src="./js/app.js?v=2026.12.16-03"></script>
+  <script src="./data/dot2-data.js?v=2026.12.17-01"></script>
+  <script src="./js/firebase-service.js?v=2026.12.17-01"></script>
+  <script src="./js/media-scanner.js?v=2026.12.17-01"></script>
+  <script src="./js/excel-export.js?v=2026.12.17-01"></script>
+  <script src="./js/app.js?v=2026.12.17-01"></script>
 </body>
 </html>
