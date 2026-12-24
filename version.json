@@ -1,5 +1,5 @@
 ﻿{
-    "version":  "2026.12.24-02",
-    "updatedAt":  "2026-12-24T11:25:26+07:00",
-    "notes":  "Đảm bảo tự nạp danh sách trạm vào dropdown Site khi tải trang \u0026 mở menu"
+    "version":  "2026.12.24-03",
+    "updatedAt":  "2026-12-24T14:16:17+07:00",
+    "notes":  "Sửa z-index header (z-40) \u003e thanh tìm kiếm/lọc (z-20) để menu phân quyền không bị che"
 }
