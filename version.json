@@ -1,5 +1,5 @@
 ﻿{
-    "version":  "2026.12.24-01",
-    "updatedAt":  "2026-12-24T11:17:38+07:00",
-    "notes":  "Sửa lọc theo Site: chuẩn hóa tên trạm (gộp hậu tố + Thủ Dầu Một) \u0026 thêm ô tìm nhanh trạm"
+    "version":  "2026.12.24-02",
+    "updatedAt":  "2026-12-24T11:25:26+07:00",
+    "notes":  "Đảm bảo tự nạp danh sách trạm vào dropdown Site khi tải trang \u0026 mở menu"
 }

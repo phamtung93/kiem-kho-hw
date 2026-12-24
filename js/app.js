@@ -218,7 +218,11 @@ async function confirmResetChecklist() {
 }
 
 function init() {
-  initStorage();
+  try {
+    initStorage();
+  } catch (e) {
+    console.error('Lỗi initStorage:', e);
+  }
   populateSiteFilter();
   renderCases();
   updateStats();
@@ -688,6 +692,9 @@ function toggleCustomDropdown(menuId, ev) {
     if (!el) return;
     if (id === menuId) {
       const willOpen = el.classList.contains('hidden');
+      if (willOpen && id === 'siteFilterMenu' && el.children.length === 0) {
+        populateSiteFilter();
+      }
       el.classList.toggle('hidden');
       if (willOpen && id === 'siteFilterMenu') {
         const sInp = document.getElementById('siteMenuSearch');
@@ -1057,6 +1064,10 @@ function renderCases() {
   container.innerHTML = '';
 
   const activePool = getActiveSourceCases();
+  const siteMenuEl = document.getElementById('siteFilterMenu');
+  if (siteMenuEl && siteMenuEl.children.length === 0 && activePool.length > 0) {
+    populateSiteFilter();
+  }
   let filtered = activePool.filter(c => {
     // Lọc theo Lô
     if (activeCategory !== 'ALL' && c.category !== activeCategory) return false;
@@ -2046,7 +2057,7 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2026.12.24-01';
+const APP_VERSION = '2026.12.24-02';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;
