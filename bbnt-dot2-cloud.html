@@ -182,7 +182,7 @@
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
           <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">ĐỒNG KIỂM BBNT ĐỢT 2 <span class="hidden sm:inline">· CLOUD</span></h1>
-          <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0" title="Phiên bản đang chạy">v2026.12.17-01</span>
+          <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0" title="Phiên bản đang chạy">v2026.12.24-01</span>
           <span id="cloudStatusBadge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
             <i class="fa-solid fa-cloud"></i> Offline
           </span>
@@ -303,7 +303,7 @@
     <div id="stickySentinel" class="h-px w-full -mb-2.5 pointer-events-none"></div>
 
     <!-- Thanh Quét Live + Tìm kiếm + Lọc Trạm/Trạng thái: tự động dính gọn dưới Header khi cuộn -->
-    <div id="stickyControlBar" class="sticky top-[46px] z-20 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200">
+    <div id="stickyControlBar" class="sticky top-[46px] z-30 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200">
       <!-- Phần 1: Ô tìm kiếm + Nút Quét Live -->
       <div class="p-2.5 sticky-compact-pad flex gap-2">
         <div class="relative flex-1">
@@ -332,7 +332,7 @@
             <span id="siteFilterLabel" class="truncate">Tất cả Trạm / Site</span>
             <i id="siteFilterChevron" class="fa-solid fa-chevron-down text-[9px] text-slate-400 shrink-0"></i>
           </button>
-          <div id="siteFilterMenu" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-72 overflow-y-auto z-40 py-1 text-[11px]">
+          <div id="siteFilterMenu" onclick="event.stopPropagation()" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-72 overflow-y-auto z-50 pb-1 text-[11px]">
             <!-- Dynamic options -->
           </div>
         </div>
@@ -1001,10 +1001,10 @@
   <input id="boxPhotoInput" type="file" accept="image/*" capture="environment" multiple class="hidden">
   <input id="boxGalleryInput" type="file" accept="image/*" multiple class="hidden">
 
-  <script src="./data/dot2-data.js?v=2026.12.17-01"></script>
-  <script src="./js/firebase-service.js?v=2026.12.17-01"></script>
-  <script src="./js/media-scanner.js?v=2026.12.17-01"></script>
-  <script src="./js/excel-export.js?v=2026.12.17-01"></script>
-  <script src="./js/app.js?v=2026.12.17-01"></script>
+  <script src="./data/dot2-data.js?v=2026.12.24-01"></script>
+  <script src="./js/firebase-service.js?v=2026.12.24-01"></script>
+  <script src="./js/media-scanner.js?v=2026.12.24-01"></script>
+  <script src="./js/excel-export.js?v=2026.12.24-01"></script>
+  <script src="./js/app.js?v=2026.12.24-01"></script>
 </body>
 </html>

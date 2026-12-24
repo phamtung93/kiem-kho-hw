@@ -494,9 +494,27 @@ function setCaseNote(key, val) {
 
 let activeSiteFilter = 'ALL';
 
+// Chuẩn hóa tên Trạm / Site (gộp hậu tố XLS_BOX_ACTUALS và lỗi chính tả THU DAU MOI -> THU DAU MOT)
+function normalizeSiteName(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return 'HCM';
+  s = s.replace(/（/g, '(').replace(/）/g, ')').replace(/\s+/g, ' ').trim();
+  s = s.replace(/_\d+_\s*Embedded Power.*$/i, '')
+       .replace(/_(?:Lithium Battery Accessories|MTS9600B|TP48600B).*$/i, '')
+       .trim();
+  s = s.replace(/\s*\(\s*/g, ' (').replace(/\s+/g, ' ').trim();
+  if (/^TTCMKV THU DAU MOI$/i.test(s)) s = 'TTCMKV THU DAU MOT';
+  if (/^DÙNG CHUNG\b|^Vật tư dùng chung$/i.test(s)) return 'Vật tư dùng chung';
+  if (/^Chưa rõ Site/i.test(s)) return 'Chưa rõ Site (Giữ kho HCM)';
+  return s;
+}
+
 // Hàm bóc tách thông tin trạm (ưu tiên theo map phụ lục BBNT) và site gốc từ Note
 function parseCaseSite(note, caseObj = null) {
-  const st = (caseObj && caseObj.station) || note || 'HCM';
+  const raw = (caseObj && caseObj.station && String(caseObj.station).trim())
+    ? caseObj.station
+    : (note || 'HCM');
+  const st = normalizeSiteName(raw);
   return { station: st, site: st };
 }
 
@@ -668,12 +686,27 @@ function toggleCustomDropdown(menuId, ev) {
   ['siteFilterMenu', 'statusFilterMenu'].forEach(id => {
     const el = document.getElementById(id);
     if (!el) return;
-    if (id === menuId) el.classList.toggle('hidden');
-    else el.classList.add('hidden');
+    if (id === menuId) {
+      const willOpen = el.classList.contains('hidden');
+      el.classList.toggle('hidden');
+      if (willOpen && id === 'siteFilterMenu') {
+        const sInp = document.getElementById('siteMenuSearch');
+        if (sInp) {
+          sInp.value = '';
+          filterSiteMenuOptions('');
+          setTimeout(() => sInp.focus(), 20);
+        }
+      }
+    } else {
+      el.classList.add('hidden');
+    }
   });
 }
 
-document.addEventListener('click', () => {
+document.addEventListener('click', (ev) => {
+  if (ev && ev.target && ev.target.closest && (ev.target.closest('#siteDropdownWrap') || ev.target.closest('#statusDropdownWrap'))) {
+    return;
+  }
   ['siteFilterMenu', 'statusFilterMenu'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
@@ -688,7 +721,7 @@ function syncSiteFilterUI(val) {
   const btn = document.getElementById('siteFilterBtn');
   const chev = document.getElementById('siteFilterChevron');
   if (inp) inp.value = val;
-  if (lbl) lbl.innerText = siteFilterLabels[val] || val.replace(/^(STATION|SITE|STATION_WITH_SHARED):/, '');
+  if (lbl) lbl.textContent = siteFilterLabels[val] || val.replace(/^(STATION|SITE|STATION_WITH_SHARED):/, '');
   const isActive = val && val !== 'ALL';
   if (btn) {
     btn.className = isActive
@@ -754,6 +787,19 @@ function selectStatusOption(val, label) {
   renderCases();
 }
 
+function filterSiteMenuOptions(query) {
+  const q = String(query || '').trim().toLowerCase();
+  document.querySelectorAll('#siteFilterMenu .site-opt').forEach(btn => {
+    const val = btn.getAttribute('data-val') || '';
+    if (val === 'ALL') {
+      btn.classList.remove('hidden');
+      return;
+    }
+    const txt = (btn.textContent || '').toLowerCase();
+    btn.classList.toggle('hidden', Boolean(q) && !txt.includes(q));
+  });
+}
+
 function populateSiteFilter() {
   const menu = document.getElementById('siteFilterMenu');
   if (!menu) return;
@@ -763,7 +809,7 @@ function populateSiteFilter() {
     : activePool.filter(c => c.category === activeCategory);
   const siteCounts = {};
   sourceCases.forEach(c => {
-    const s = (c.station && String(c.station).trim()) ? String(c.station).trim() : 'HCM';
+    const s = parseCaseSite(c.note, c).site;
     siteCounts[s] = (siteCounts[s] || 0) + 1;
   });
   const totalLabel = activeCategory === 'ALL'
@@ -775,7 +821,10 @@ function populateSiteFilter() {
     const safeVal = val.replace(/'/g, "\\'");
     return `<button type="button" data-val="${escapeHtml(val)}" onclick="selectSiteOption('${safeVal}')" class="site-opt w-full text-left px-2.5 py-2 hover:bg-slate-50 flex items-center justify-between gap-2 text-slate-700"><span class="truncate">${escapeHtml(text)}</span><i class="opt-chk fa-solid fa-check text-[9px] hidden shrink-0"></i></button>`;
   };
-  let html = mkBtn('ALL', totalLabel);
+  let html = `<div class="sticky top-0 bg-white px-2 py-1.5 border-b border-slate-100 z-10" onclick="event.stopPropagation()">
+    <input id="siteMenuSearch" type="text" oninput="filterSiteMenuOptions(this.value)" placeholder="Tìm nhanh trạm..." class="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded text-[11px] font-medium text-slate-800 focus:outline-none focus:border-blue-500">
+  </div>`;
+  html += mkBtn('ALL', totalLabel);
   Object.keys(siteCounts).sort((a, b) => a.localeCompare(b, 'vi')).forEach(siteName => {
     html += mkBtn(`SITE:${siteName}`, `${siteName} (${siteCounts[siteName]})`);
   });
@@ -1997,7 +2046,7 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2026.12.17-01';
+const APP_VERSION = '2026.12.24-01';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;
