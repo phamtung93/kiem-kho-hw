@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Tra Cứu Hàng Hóa Đợt 3 (LOT 5 - 15DEC) · FTEL HCM</title>
+  <title>Kiểm Tra Box Hàng Hóa Đợt 3 · FTEL HCM</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="../html5-qrcode.min.js"></script>
@@ -44,7 +44,7 @@
     button, [role="button"] {
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
-      transition: transform 0.1s cubic-bezier(0.2,0.8,0.2,1), background-color 0.15s ease, opacity 0.15s ease;
+      transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.15s ease, opacity 0.15s ease;
     }
     button:active:not(:disabled) { transform: scale(0.96); }
 
@@ -65,51 +65,35 @@
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
 
-  <!-- Header 1 hàng duy nhất trên mọi thiết bị -->
-  <div class="sticky top-0 z-40 no-print">
+  <!-- Header 1 hàng duy nhất giống bbnt-dot2-cloud.html -->
+  <div id="topStickyHeaderWrap" class="sticky top-0 z-40 no-print">
     <header class="bg-slate-900 text-white border-b border-slate-800">
       <div class="max-w-7xl mx-auto px-2.5 py-1.5 sm:px-5 flex items-center justify-between gap-2 flex-nowrap">
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
-          <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">TRA CỨU ĐỢT 3 <span class="hidden sm:inline">· LOT 5 (15DEC) · HCM</span></h1>
-          <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0">v2026.12.29-01</span>
-          <span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-900/60 text-emerald-300 border border-emerald-700 shrink-0">
-            <i class="fa-solid fa-circle-check text-[9px]"></i> Đã đối soát 0 sai lệch
-          </span>
+          <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">TRA CỨU BOX ĐỢT 3</h1>
+          <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0">v2026.12.29-02</span>
         </div>
 
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <!-- Desktop actions -->
           <div class="hidden sm:flex items-center gap-1.5">
-            <button onclick="exportCurrentViewExcel()" class="px-2.5 h-8 bg-slate-800 hover:bg-emerald-700 border border-slate-700 text-slate-100 rounded-lg text-xs font-semibold flex items-center gap-1.5" title="Xuất kết quả đang lọc ra Excel">
-              <i class="fa-solid fa-file-excel text-emerald-400"></i><span>Xuất Excel</span>
-            </button>
-            <button onclick="resetAllFilters()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white rounded-lg text-sm flex items-center justify-center" title="Xóa bộ lọc">
-              <i class="fa-solid fa-filter-circle-xmark"></i>
-            </button>
-            <button onclick="openInfoModal()" class="w-8 h-8 bg-slate-800 hover:bg-blue-700 border border-slate-700 text-blue-300 hover:text-white rounded-lg text-sm flex items-center justify-center" title="Thông tin đối soát dữ liệu">
-              <i class="fa-solid fa-circle-info"></i>
+            <button onclick="exportFilteredExcel()" class="w-8 h-8 bg-slate-800 hover:bg-emerald-700 border border-slate-700 text-slate-200 hover:text-white rounded-lg text-sm flex items-center justify-center" title="Xuất Excel danh sách đang lọc">
+              <i class="fa-solid fa-file-export"></i>
             </button>
           </div>
 
           <!-- Mobile dropdown menu -->
           <div class="relative sm:hidden" id="mobileHeaderMenuWrap">
-            <button type="button" onclick="toggleMobileHeaderMenu(event)" class="w-8 h-7 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-xs flex items-center justify-center">
+            <button type="button" onclick="toggleMobileHeaderMenu(event)" class="w-8 h-7 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-xs flex items-center justify-center" title="Menu chức năng">
               <i class="fa-solid fa-bars"></i>
             </button>
-            <div id="mobileHeaderMenu" class="hidden absolute right-0 mt-2 w-56 bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs">
-              <div class="px-3 py-2 border-b border-slate-100 bg-slate-50 rounded-t-xl">
-                <div class="font-bold text-slate-800">Đợt 3 · LOT 5 (15DEC)</div>
-                <div class="text-[10px] text-emerald-700 font-semibold mt-0.5">● 233 mã điểm · 8.474 SN · 0 lỗi</div>
-              </div>
-              <button type="button" onclick="closeMobileHeaderMenu(); exportCurrentViewExcel();" class="w-full text-left px-3 py-2.5 hover:bg-emerald-50 text-emerald-700 font-semibold flex items-center">
-                <i class="fa-solid fa-file-excel w-4 mr-1.5"></i>Xuất Excel kết quả lọc
+            <div id="mobileHeaderMenu" class="hidden absolute right-0 mt-2 w-52 bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs">
+              <button type="button" onclick="closeMobileHeaderMenu(); exportFilteredExcel();" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 text-slate-700 font-medium flex items-center">
+                <i class="fa-solid fa-file-export w-4 mr-1.5 text-blue-600"></i>Xuất Excel
               </button>
               <button type="button" onclick="closeMobileHeaderMenu(); resetAllFilters();" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 text-slate-700 font-medium flex items-center">
-                <i class="fa-solid fa-filter-circle-xmark w-4 mr-1.5 text-slate-500"></i>Xóa toàn bộ lọc
-              </button>
-              <button type="button" onclick="closeMobileHeaderMenu(); openInfoModal();" class="w-full text-left px-3 py-2.5 hover:bg-blue-50 text-blue-700 font-medium flex items-center">
-                <i class="fa-solid fa-circle-info w-4 mr-1.5"></i>Thông tin đối soát
+                <i class="fa-solid fa-filter-circle-xmark w-4 mr-1.5 text-slate-500"></i>Xóa lọc
               </button>
             </div>
           </div>
@@ -118,355 +102,302 @@
     </header>
   </div>
 
-  <!-- Toast -->
-  <div id="toast" class="fixed top-14 right-3 left-3 sm:left-auto sm:w-80 z-50 transform transition-all duration-200 -translate-y-24 opacity-0 pointer-events-none no-print">
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed top-14 right-3 left-3 sm:left-auto sm:w-80 z-[120] transform transition-all duration-200 -translate-y-24 opacity-0 pointer-events-none no-print">
     <div class="bg-slate-900 text-white px-3.5 py-2.5 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-2.5 text-xs">
-      <i class="fa-solid fa-check-circle text-emerald-400 text-sm shrink-0"></i>
+      <i class="fa-solid fa-circle-check text-emerald-400 text-sm shrink-0"></i>
       <span id="toastText" class="truncate font-medium">Đã copy</span>
     </div>
   </div>
 
-  <!-- Main -->
-  <main class="max-w-7xl mx-auto px-2.5 py-2.5 sm:px-5 flex-1 w-full space-y-2.5">
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-2.5 py-2.5 sm:px-5 flex-1 w-full no-print space-y-2.5">
     <div id="stickySentinel" class="h-px w-full -mb-2.5 pointer-events-none"></div>
 
-    <!-- Sticky Search & Filter Bar -->
-    <div id="stickyControlBar" class="sticky top-[44px] z-20 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200 no-print">
+    <!-- Thanh Quét Live + Tìm kiếm + Lọc Site/Lô dính dưới Header giống Đợt 2 -->
+    <div id="stickyControlBar" class="sticky top-[46px] z-20 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200">
+      <!-- Phần 1: Ô tìm kiếm + Nút Quét Live -->
       <div class="p-2.5 flex gap-2">
         <div class="relative flex-1">
           <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input type="text" id="searchInput" oninput="debouncedSearch()"
-                 placeholder="Tìm Site (L4/R6), Serial Number, Box Name, Hộp con, Case #, Container, Model..."
+          <input type="text" id="searchInput" oninput="debouncedRender(120)"
+                 placeholder="Quét / nhập Box Name, Site (L4/R6), Tên, Model, S/N, Container No..."
                  class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white rounded-lg text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:text-xs focus:outline-none transition">
           <button onclick="clearSearch()" id="btnClearSearch" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 bg-slate-200 hover:bg-slate-300 text-slate-600 rounded-full flex items-center justify-center">
             <i class="fa-solid fa-xmark text-xs"></i>
           </button>
         </div>
+
         <button type="button" onclick="openScannerModal()"
-                class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm shrink-0">
-          <i class="fa-solid fa-barcode"></i><span class="hidden xs:inline">Quét Live</span><span class="xs:hidden">Quét</span>
+                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm shrink-0"
+                title="Bật camera Quét Live">
+          <i class="fa-solid fa-barcode"></i>
+          <span>Quét Live</span>
         </button>
       </div>
 
+      <!-- Phần 2: Lọc theo Site / Lô -->
       <div class="px-2.5 py-1.5 flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-slate-50/70 rounded-b-xl">
-        <!-- Site Filter Dropdown with quick search -->
-        <div class="relative flex-1 min-w-[165px]" id="siteDropdownWrap">
+        <div class="relative flex-1 min-w-[160px]" id="siteDropdownWrap">
           <input type="hidden" id="siteFilter" value="ALL">
           <button id="siteFilterBtn" type="button" onclick="toggleSiteDropdown(event)"
                   class="w-full px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center justify-between gap-1.5">
-            <span id="siteFilterLabel" class="truncate">Tất cả Điểm / Site (233)</span>
+            <span id="siteFilterLabel" class="truncate">Tất cả Site</span>
             <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 shrink-0"></i>
           </button>
           <div id="siteFilterMenu" onclick="event.stopPropagation()"
-               class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-80 overflow-y-auto z-50 text-[11px]">
+               class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-72 overflow-y-auto z-50 pb-1 text-[11px]">
             <div class="sticky top-0 bg-white p-1.5 border-b border-slate-200 z-10">
-              <input id="siteQuickSearch" type="text" oninput="filterSiteMenu(this.value)" placeholder="Gõ nhanh: L4-015, R6-01, R6_234..."
+              <input id="siteQuickSearch" type="text" oninput="renderSiteMenu(this.value)" placeholder="Gõ nhanh: L4-001, R6-01, R6_234..."
                      class="w-full px-2 py-1 text-[11px] border border-slate-300 rounded focus:outline-none focus:border-blue-500">
             </div>
-            <div id="siteMenuList" class="py-1"></div>
+            <div id="siteMenuList"></div>
           </div>
         </div>
 
-        <!-- Level Filter -->
-        <select id="levelFilter" onchange="onFilterChange()"
-                class="px-2 py-1.5 bg-white border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 focus:outline-none focus:border-blue-500">
-          <option value="ALL">Tất cả cấp</option>
-          <option value="R7">R7 (L4)</option>
-          <option value="R6">R6</option>
-        </select>
-
-        <!-- Lot Filter -->
-        <select id="lotFilter" onchange="onFilterChange()"
-                class="px-2 py-1.5 bg-white border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 focus:outline-none focus:border-blue-500">
-          <option value="ALL">Tất cả lô (Nguồn + IP)</option>
-          <option value="POWER">Chỉ Nguồn (Power)</option>
-          <option value="IP">Chỉ Thiết bị IP</option>
-        </select>
-
-        <span id="filteredCountBadge" class="text-[11px] font-mono font-bold text-blue-700 px-1"></span>
-        <button onclick="resetAllFilters()" class="px-2 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-medium shrink-0">
-          <i class="fa-solid fa-rotate-left mr-1"></i>Xóa lọc
+        <span id="filteredCountBadge" class="text-[11px] font-mono font-bold text-blue-700 px-1.5"></span>
+        <button id="btnResetFilters" onclick="resetAllFilters()" title="Xóa toàn bộ bộ lọc"
+                class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-medium shrink-0">
+          <i class="fa-solid fa-filter-circle-xmark mr-1"></i>Xóa lọc
         </button>
-        <button id="btnScrollTopQuick" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="hidden px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-md text-[11px] font-bold shrink-0">
+        <button id="btnScrollTopQuick" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Cuộn lên đầu"
+                class="hidden px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-md text-[11px] font-bold shrink-0">
           <i class="fa-solid fa-arrow-up"></i>
         </button>
       </div>
     </div>
 
-    <!-- KPI Summary Cards -->
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-2.5 py-2 space-y-2">
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-        <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-center">
-          <div class="text-[10px] text-slate-500 font-medium">Điểm triển khai (L/R)</div>
-          <div class="text-sm font-black font-mono text-slate-800" id="statSites">233</div>
-          <div class="text-[10px] text-slate-500">213 L4 · 10 R6 Nguồn · 10 R6 IP</div>
+    <!-- Thanh tóm tắt & lọc lô gọn giống Đợt 2 -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-xs">
+        <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-center">
+          <span class="text-[10px] text-slate-500 font-medium mr-1">Tổng Box</span>
+          <span class="text-sm font-black font-mono text-slate-800" id="statTotalBox">0</span>
         </div>
-        <div class="bg-blue-50/70 border border-blue-200 rounded-lg px-2.5 py-1.5 text-center">
-          <div class="text-[10px] text-blue-700 font-medium">Serial Number phân bổ</div>
-          <div class="text-sm font-black font-mono text-blue-800" id="statAssignedSn">8,474</div>
-          <div class="text-[10px] text-blue-600">2.007 Nguồn · 6.467 IP</div>
-        </div>
-        <div class="bg-amber-50/70 border border-amber-200 rounded-lg px-2.5 py-1.5 text-center">
-          <div class="text-[10px] text-amber-700 font-medium">Tồn kho ngoài BoQ (Nguồn)</div>
-          <div class="text-sm font-black font-mono text-amber-800" id="statTonKho">1,115</div>
-          <div class="text-[10px] text-amber-600">SN còn lại sau phân bổ</div>
-        </div>
-        <div class="bg-indigo-50/70 border border-indigo-200 rounded-lg px-2.5 py-1.5 text-center">
-          <div class="text-[10px] text-indigo-700 font-medium">Box &amp; Vật tư chung</div>
-          <div class="text-sm font-black font-mono text-indigo-800"><span id="statBoxes">580</span> <span class="text-[10px] font-semibold">Box</span></div>
-          <div class="text-[10px] text-indigo-600">62 dòng VT chung (IP)</div>
+        <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-center">
+          <span class="text-[10px] text-slate-500 font-medium mr-1">Site</span>
+          <span class="text-sm font-black font-mono text-slate-800" id="statTotalSite">0</span>
         </div>
       </div>
 
-      <!-- View Mode Tabs -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
-        <div class="flex items-center gap-1 flex-wrap" id="viewTabs">
-          <button type="button" data-view="sites" onclick="switchView('sites')" class="view-tab px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm">
-            <i class="fa-solid fa-location-dot mr-1"></i>Theo Điểm (<span id="tabCountSites">233</span>)
-          </button>
-          <button type="button" data-view="sn" onclick="switchView('sn')" class="view-tab px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">
-            <i class="fa-solid fa-barcode mr-1"></i>Tra cứu SN (<span id="tabCountSn">9,589</span>)
-          </button>
-          <button type="button" data-view="boxes" onclick="switchView('boxes')" class="view-tab px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">
-            <i class="fa-solid fa-box mr-1"></i>Theo Box / Kiện (<span id="tabCountBoxes">580</span>)
-          </button>
-          <button type="button" data-view="extras" onclick="switchView('extras')" class="view-tab px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">
-            <i class="fa-solid fa-warehouse mr-1"></i>Tồn kho &amp; VT chung
-          </button>
-        </div>
-        <div class="text-[10px] text-slate-500 hidden sm:block">
-          <i class="fa-solid fa-circle-info mr-1 text-blue-500"></i>Lưu ý: Cấp R6 giữ nguyên mã gốc từng file (<code>HCM-R6-01..10</code> Nguồn · <code>R6_234..243</code> IP)
-        </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="text-[11px] font-semibold text-slate-500">Lọc lô:</span>
+        <button type="button" onclick="setLotFilter('ALL')" id="btnLotALL"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold">
+          Tất cả (<span id="cntAll">0</span>)
+        </button>
+        <button type="button" onclick="setLotFilter('POWER')" id="btnLotPOWER"
+                class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-800">
+          Power (<span id="cntPower">0</span>)
+        </button>
+        <button type="button" onclick="setLotFilter('IP')" id="btnLotIP"
+                class="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[11px] font-bold text-blue-800">
+          IP (<span id="cntIP">0</span>)
+        </button>
       </div>
     </div>
 
-    <!-- Note banner for mobile about R6 naming -->
-    <div id="r6NoteBanner" class="sm:hidden bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5 text-[10px] text-blue-900">
-      <i class="fa-solid fa-circle-info mr-1 text-blue-500"></i>Cấp R6 giữ nguyên mã gốc từng file: <b>HCM-R6-01..10</b> (Nguồn) và <b>R6_234..243</b> (IP).
-    </div>
-
-    <!-- Results Container -->
-    <div id="resultsContainer" class="space-y-2">
+    <!-- Box List Cards (Exact Dot 2 Box-First Display) -->
+    <div class="space-y-2" id="boxListContainer">
       <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
         <i class="fa-solid fa-spinner fa-spin text-blue-600 text-xl mb-2"></i>
-        <div>Đang tải dữ liệu Đợt 3 (LOT 5 - 15DEC)...</div>
+        <div>Đang tải danh sách Box Đợt 3...</div>
       </div>
     </div>
 
-    <!-- Load more button -->
     <div id="loadMoreWrap" class="hidden text-center py-2">
       <button type="button" onclick="loadMore()" class="px-5 py-2 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-700 shadow-sm">
-        <i class="fa-solid fa-angles-down mr-1"></i>Xem thêm (<span id="loadMoreRemain">0</span> mục còn lại)
+        Xem thêm (<span id="loadMoreRemain">0</span> box nữa)
       </button>
     </div>
   </main>
 
-  <footer class="max-w-7xl mx-auto px-4 py-4 text-center text-[11px] text-slate-400 no-print">
-    FTEL HCM · Tra cứu Hàng hóa Đợt 3 (LOT 5 · 15DEC) · Dữ liệu chỉ đọc, đối soát từ 2 file Excel gốc
-  </footer>
-
-  <!-- Scanner Modal -->
-  <div id="scannerModal" class="hidden fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-3 no-print">
-    <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
-      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
-        <span class="text-sm font-bold"><i class="fa-solid fa-barcode mr-2 text-blue-400"></i>Quét mã SN / Box Name</span>
-        <button onclick="closeScannerModal()" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center">
-          <i class="fa-solid fa-xmark"></i>
+  <!-- BOX DETAIL MODAL (Bảng dễ nhìn: Tên, Model, Số lượng, S/N, Container No) -->
+  <div id="detailModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[80] flex items-center justify-center p-2 sm:p-4 no-print" onclick="if(event.target===this) closeDetailModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-start sm:items-center justify-between gap-2">
+        <div class="min-w-0 space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="modalBoxName" class="font-mono font-black text-base sm:text-lg text-white"></span>
+            <button type="button" onclick="copyText(currentModalBox ? currentModalBox.box : '', 'Box Name')" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-semibold text-slate-200">
+              <i class="fa-regular fa-copy mr-1"></i>Copy
+            </button>
+            <span id="modalLotBadge"></span>
+            <span id="modalLabelBadge" class="bg-amber-300 text-amber-950 font-mono font-bold px-2 py-0.5 rounded text-xs"></span>
+          </div>
+          <div id="modalSiteSubtitle" class="text-[11px] text-slate-300"></div>
+        </div>
+        <button type="button" onclick="closeDetailModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark text-lg"></i>
         </button>
       </div>
-      <div class="p-3 space-y-2">
-        <div class="relative bg-black rounded-xl overflow-hidden aspect-[4/3]">
-          <div id="reader" class="w-full h-full"></div>
-          <div class="laser-line pointer-events-none"></div>
+
+      <!-- Optional site filter inside modal (only shown for multi-site boxes) -->
+      <div id="modalSiteFilterWrap" class="hidden px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-2 flex-wrap text-xs">
+        <span class="font-semibold text-slate-600">Lọc Site trong Box:</span>
+        <select id="modalSiteSelect" onchange="renderModalTable()" class="px-2 py-1 bg-white border border-slate-300 rounded-md text-xs font-mono text-slate-800 focus:outline-none focus:border-blue-500"></select>
+        <span id="modalRowCount" class="text-[11px] font-mono text-slate-500 ml-auto"></span>
+      </div>
+
+      <!-- Table Body -->
+      <div class="flex-1 overflow-auto p-3 sm:p-4">
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-100 text-slate-700 uppercase text-[11px] sticky top-0">
+              <tr>
+                <th class="px-3 py-2.5 border-b border-slate-200 min-w-[220px]">Tên</th>
+                <th class="px-3 py-2.5 border-b border-slate-200 whitespace-nowrap">Model</th>
+                <th class="px-3 py-2.5 border-b border-slate-200 text-center whitespace-nowrap">Số lượng</th>
+                <th class="px-3 py-2.5 border-b border-slate-200 min-w-[180px]">S/N</th>
+                <th class="px-3 py-2.5 border-b border-slate-200 whitespace-nowrap">Container No</th>
+              </tr>
+            </thead>
+            <tbody id="modalTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
         </div>
-        <div id="scanStatus" class="text-[11px] text-center text-slate-500">Đang khởi động camera...</div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeDetailModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold">
+          Đóng
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Info Modal -->
-  <div id="infoModal" class="hidden fixed inset-0 bg-slate-950/70 z-50 flex items-center justify-center p-3 no-print" onclick="if(event.target===this) closeInfoModal()">
-    <div class="bg-white rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl border border-slate-200">
-      <div class="bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
-        <span class="text-sm font-bold"><i class="fa-solid fa-clipboard-check mr-2 text-emerald-400"></i>Kết quả đối soát dữ liệu Đợt 3</span>
-        <button onclick="closeInfoModal()" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center">
-          <i class="fa-solid fa-xmark"></i>
+  <!-- CAMERA SCANNER MODAL -->
+  <div id="scannerModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[90] flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
+      <div class="p-3 bg-slate-800 text-white flex items-center justify-between border-b border-slate-700">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-sm font-bold">
+            <i class="fa-solid fa-barcode"></i>
+          </span>
+          <div>
+            <h3 class="font-bold text-sm">Quét Live Camera (Barcode / QR)</h3>
+            <p class="text-[11px] text-slate-300">Đưa camera về phía mã BOX NAME hoặc S/N</p>
+          </div>
+        </div>
+        <button onclick="closeScannerModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg">
+          <i class="fa-solid fa-xmark text-lg"></i>
         </button>
       </div>
-      <div class="p-4 text-xs space-y-3 max-h-[75vh] overflow-y-auto">
-        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-emerald-900 font-medium">
-          <i class="fa-solid fa-check-double mr-1.5"></i>Đã đối chiếu chéo <b>MUC LUC ↔ TRA CUU SN ↔ từng sheet điểm</b> trên toàn bộ <b>452 sheet</b>: <b>0 sai lệch, 0 trùng lặp SN</b>.
+      <div class="relative bg-black min-h-[260px] max-h-[50vh] overflow-hidden">
+        <div id="reader" class="w-full h-full"></div>
+        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[72%] max-w-[260px] h-24 border-2 border-indigo-400/80 rounded-xl pointer-events-none">
+          <div class="laser-line"></div>
         </div>
-        <table class="w-full text-[11px] border border-slate-200 rounded-lg overflow-hidden">
-          <thead class="bg-slate-100 text-slate-700">
-            <tr>
-              <th class="text-left px-2.5 py-1.5">Hạng mục</th>
-              <th class="text-right px-2.5 py-1.5">Nguồn (Power)</th>
-              <th class="text-right px-2.5 py-1.5">Thiết bị IP</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-200 font-mono">
-            <tr><td class="px-2.5 py-1.5 font-sans">Số điểm triển khai</td><td class="px-2.5 py-1.5 text-right">223 (213 L4 + 10 R6)</td><td class="px-2.5 py-1.5 text-right">223 (213 L4 + 10 R6)</td></tr>
-            <tr><td class="px-2.5 py-1.5 font-sans">SN phân bổ (TRA CUU SN)</td><td class="px-2.5 py-1.5 text-right font-bold">2,007</td><td class="px-2.5 py-1.5 text-right font-bold">6,467</td></tr>
-            <tr><td class="px-2.5 py-1.5 font-sans">SN trên từng sheet điểm</td><td class="px-2.5 py-1.5 text-right text-emerald-700">2,007 (khớp)</td><td class="px-2.5 py-1.5 text-right text-emerald-700">6,467 (khớp)</td></tr>
-            <tr><td class="px-2.5 py-1.5 font-sans">Sai lệch Mục lục ↔ Sheet</td><td class="px-2.5 py-1.5 text-right text-emerald-700">0</td><td class="px-2.5 py-1.5 text-right text-emerald-700">0</td></tr>
-            <tr><td class="px-2.5 py-1.5 font-sans">Dữ liệu ngoài phân bổ</td><td class="px-2.5 py-1.5 text-right">1,115 SN tồn kho</td><td class="px-2.5 py-1.5 text-right">62 dòng VT chung</td></tr>
-          </tbody>
-        </table>
-        <div class="text-[11px] text-slate-600 space-y-1">
-          <div><b>File nguồn 1:</b> <code class="bg-slate-100 px-1 rounded">DS_NGUON_THEO_DIEM_HO_CHI_MINH_LOT_5_15DEC.xlsx</code></div>
-          <div><b>File nguồn 2:</b> <code class="bg-slate-100 px-1 rounded">DS_THIET_BI_IP_THEO_DIEM_HO_CHI_MINH_LOT_5_15DEC.xlsx</code></div>
-          <div class="pt-1 text-slate-500">• <b>Tồn kho ngoài BoQ (Nguồn):</b> 446 <code>R4850G5</code> + 223 <code>ETP48200-C2B1</code> + 223 <code>ESM-48100B1</code> + 223 <code>MTS9600B-N18E1</code> = <b>1,115 SN</b>.</div>
-          <div class="text-slate-500">• <b>Tên điểm R6:</b> Giữ nguyên mã gốc của từng file vì 2 file không ghi bảng ánh xạ giữa <code>HCM-R6-01..10</code> và <code>R6_234..243</code>.</div>
+        <div class="absolute bottom-2 inset-x-3 bg-slate-900/95 border border-slate-700 p-2 rounded-xl text-center text-xs text-white" id="scannerStatus">
+          Đang khởi động camera...
         </div>
+      </div>
+      <div class="p-3 bg-slate-800 border-t border-slate-700 flex justify-end">
+        <button onclick="closeScannerModal()" class="px-4 py-2 bg-slate-700 hover:bg-rose-700 text-white rounded-xl text-xs font-bold">
+          Đóng
+        </button>
       </div>
     </div>
   </div>
 
-  <!-- Embedded Dot 3 Data -->
-  <script src="data/dot3-data.js?v=2026.12.29-01"></script>
+  <script src="data/dot3-data.js?v=2026.12.29-02"></script>
   <script>
   (() => {
     const DATA = window.DOT3_DATA;
     if (!DATA) {
-      document.getElementById('resultsContainer').innerHTML =
-        '<div class="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center text-rose-700 text-sm font-bold">Không tải được file dữ liệu data/dot3-data.js</div>';
+      document.getElementById('boxListContainer').innerHTML =
+        '<div class="bg-rose-50 border border-rose-200 rounded-xl p-6 text-center text-rose-700 text-sm font-bold">Không tải được dữ liệu data/dot3-data.js</div>';
       return;
     }
 
-    // Build flat SN index and Box index from single source of truth
-    const snList = [];
+    // Build Box-first index from powerSites & ipSites
     const boxMap = new Map();
-
-    const addToBox = (box, meta) => {
-      if (!box) return;
-      let b = boxMap.get(box);
-      if (!b) {
-        b = { box, sites: new Set(), lots: new Set(), cases: new Set(), containers: new Set(), waybills: new Set(), models: new Map(), snCount: 0, rowCount: 0 };
-        boxMap.set(box, b);
-      }
-      if (meta.site) b.sites.add(meta.site);
-      if (meta.lot) b.lots.add(meta.lot);
-      if (meta.caseNo) b.cases.add(meta.caseNo);
-      if (meta.container) b.containers.add(meta.container);
-      if (meta.waybill) b.waybills.add(meta.waybill);
-      if (meta.model) b.models.set(meta.model, (b.models.get(meta.model) || 0) + (meta.snAdd || 0));
-      b.snCount += (meta.snAdd || 0);
-      b.rowCount += (meta.rowAdd || 0);
-    };
-
-    const indexLotSites = (sitesObj, lot) => {
+    const ingestLot = (sitesObj, lot) => {
       for (const [site, info] of Object.entries(sitesObj || {})) {
         for (const it of (info.items || [])) {
-          if (it.g) continue;
+          if (it.g || !it.box) continue;
+          const bx = it.box;
+          let b = boxMap.get(bx);
+          if (!b) {
+            b = {
+              box: bx,
+              lot,
+              sites: new Set(),
+              containers: new Set(),
+              items: [],
+              snCount: 0,
+            };
+            boxMap.set(bx, b);
+          }
+          b.sites.add(site);
+          if (it.container) b.containers.add(it.container);
           const sns = it.sns || [];
-          if (sns.length) {
-            for (const sn of sns) {
-              snList.push({
-                sn,
-                model: it.model || '(không mã hiệu)',
-                desc: it.desc || '',
-                site,
-                level: info.level || '',
-                lot,
-                box: it.box || '',
-                ctn: it.ctn || '',
-                case: it.case || '',
-                container: it.container || '',
-                waybill: it.waybill || '',
-                scope: 'ASSIGNED',
-              });
-            }
-          }
-          if (it.box) {
-            addToBox(it.box, {
-              site, lot,
-              caseNo: it.case || '',
-              container: it.container || '',
-              waybill: it.waybill || '',
-              model: it.model || it.desc || '',
-              snAdd: sns.length,
-              rowAdd: 1,
-            });
-          }
+          b.snCount += sns.length;
+          b.items.push({
+            site,
+            name: it.desc || it.model || '',
+            model: it.model || '',
+            qty: it.qty,
+            unit: it.unit || '',
+            sns,
+            container: it.container || '',
+          });
         }
       }
     };
+    ingestLot(DATA.powerSites, 'POWER');
+    ingestLot(DATA.ipSites, 'IP');
 
-    indexLotSites(DATA.powerSites, 'POWER');
-    indexLotSites(DATA.ipSites, 'IP');
+    // Finalize boxes array with SITE-DOT3 label
+    const ALL_BOXES = Array.from(boxMap.values()).map(b => {
+      const sites = Array.from(b.sites).sort();
+      const containers = Array.from(b.containers).sort();
+      const isShared = sites.length > 1;
+      const labelCode = isShared
+        ? (sites.length === 2 ? `${sites[0]}, ${sites[1]}-DOT3` : `CHUNG (${sites.length} SITE)-DOT3`)
+        : `${sites[0]}-DOT3`;
 
-    // Add TON KHO SNs into snList as well (with scope: 'TONKHO')
-    for (const tk of (DATA.tonKho || [])) {
-      if (tk.sn) {
-        snList.push({
-          sn: tk.sn,
-          model: tk.model || '',
-          desc: tk.desc || '',
-          site: 'TỒN KHO (NGOÀI BOQ)',
-          level: 'STOCK',
-          lot: 'POWER',
-          box: tk.box || '',
-          ctn: tk.ctn || '',
-          case: tk.case || '',
-          container: '',
-          waybill: '',
-          scope: 'TONKHO',
-          pl: tk.pl || '',
-        });
+      const searchParts = [b.box, b.lot, labelCode, ...sites, ...containers];
+      for (const it of b.items) {
+        if (it.name) searchParts.push(it.name);
+        if (it.model) searchParts.push(it.model);
+        if (it.sns.length) searchParts.push(...it.sns);
       }
-    }
+      return {
+        box: b.box,
+        lot: b.lot,
+        sites,
+        isShared,
+        labelCode,
+        containers,
+        items: b.items,
+        snCount: b.snCount,
+        searchBlob: searchParts.join(' ').toLowerCase(),
+      };
+    }).sort((a, b) => a.box.localeCompare(b.box));
 
-    const boxList = Array.from(boxMap.values()).map(b => ({
-      box: b.box,
-      sites: Array.from(b.sites).sort(),
-      lots: Array.from(b.lots).sort(),
-      cases: Array.from(b.cases).sort(),
-      containers: Array.from(b.containers).sort(),
-      waybills: Array.from(b.waybills).sort(),
-      models: Array.from(b.models.entries()),
-      snCount: b.snCount,
-      rowCount: b.rowCount,
-    })).sort((a, b) => a.box.localeCompare(b.box));
+    // Unique sites list for dropdown
+    const ALL_SITES = DATA.sitesMeta.map(s => ({ site: s.site, level: s.level, hasPower: s.hasPower, hasIP: s.hasIP }));
 
-    // Precompute search blob for each site for blazing fast search
-    const siteSearchBlob = new Map();
-    for (const sm of DATA.sitesMeta) {
-      const parts = [sm.site, sm.level, ...sm.boxes, ...sm.cases, ...sm.containers, ...sm.waybills];
-      for (const src of [DATA.powerSites[sm.site], DATA.ipSites[sm.site]]) {
-        if (!src) continue;
-        for (const it of src.items || []) {
-          if (it.model) parts.push(it.model);
-          if (it.desc) parts.push(it.desc);
-          if (it.ctn) parts.push(it.ctn);
-          if (it.sns) parts.push(...it.sns);
-        }
-      }
-      siteSearchBlob.set(sm.site, parts.join(' ').toLowerCase());
-    }
-
-    // Update KPI & Tab numbers dynamically from actual data
-    const st = DATA.meta.stats;
-    document.getElementById('statSites').textContent = st.totalSiteIds.toLocaleString('vi-VN');
-    document.getElementById('statAssignedSn').textContent = st.totalAssignedSn.toLocaleString('vi-VN');
-    document.getElementById('statTonKho').textContent = st.tonKhoCount.toLocaleString('vi-VN');
-    document.getElementById('statBoxes').textContent = boxList.length.toLocaleString('vi-VN');
-    document.getElementById('tabCountSites').textContent = st.totalSiteIds.toLocaleString('vi-VN');
-    document.getElementById('tabCountSn').textContent = snList.length.toLocaleString('vi-VN');
-    document.getElementById('tabCountBoxes').textContent = boxList.length.toLocaleString('vi-VN');
+    // Stats
+    const powerCount = ALL_BOXES.filter(b => b.lot === 'POWER').length;
+    const ipCount = ALL_BOXES.filter(b => b.lot === 'IP').length;
+    document.getElementById('statTotalBox').textContent = ALL_BOXES.length;
+    document.getElementById('statTotalSite').textContent = ALL_SITES.length;
+    document.getElementById('cntAll').textContent = ALL_BOXES.length;
+    document.getElementById('cntPower').textContent = powerCount;
+    document.getElementById('cntIP').textContent = ipCount;
 
     // State
-    let currentView = 'sites'; // sites | sn | boxes | extras
-    let currentExtraTab = 'tonkho'; // tonkho | vtchung
-    let currentSnScope = 'ALL'; // ALL | ASSIGNED | TONKHO
-    let expandedSites = new Set();
-    let expandedBoxes = new Set();
-    let visibleLimit = 40;
-    let lastFilteredData = [];
+    let activeLot = 'ALL';
+    let activeSite = 'ALL';
+    let visibleLimit = 50;
+    let lastFiltered = [];
     let debounceTimer = null;
+    let currentModalBox = null;
     let html5Qr = null;
 
-    // Helpers
     const esc = (s) => String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -492,41 +423,38 @@
       window._toastTimer = setTimeout(() => toast.classList.add('-translate-y-24', 'opacity-0'), 1800);
     };
 
-    // Populate Site Dropdown
-    const renderSiteMenu = (filterQ = '') => {
-      const q = filterQ.trim().toLowerCase();
-      const listEl = document.getElementById('siteMenuList');
-      const cur = document.getElementById('siteFilter').value;
-      const l4 = DATA.sitesMeta.filter(x => x.level === 'R7' && (!q || x.site.toLowerCase().includes(q)));
-      const r6p = DATA.sitesMeta.filter(x => x.level === 'R6' && x.hasPower && (!q || x.site.toLowerCase().includes(q)));
-      const r6i = DATA.sitesMeta.filter(x => x.level === 'R6' && x.hasIP && (!q || x.site.toLowerCase().includes(q)));
+    // Site Dropdown
+    window.renderSiteMenu = (filterQ = '') => {
+      const q = (filterQ || '').trim().toLowerCase();
+      const l4 = ALL_SITES.filter(s => s.level === 'R7' && (!q || s.site.toLowerCase().includes(q)));
+      const r6p = ALL_SITES.filter(s => s.level === 'R6' && s.hasPower && (!q || s.site.toLowerCase().includes(q)));
+      const r6i = ALL_SITES.filter(s => s.level === 'R6' && s.hasIP && (!q || s.site.toLowerCase().includes(q)));
 
-      const opt = (val, label, sub = '') => `
+      const opt = (val, label) => `
         <button type="button" onclick="selectSite('${esc(val)}')"
-          class="w-full text-left px-2.5 py-1.5 hover:bg-blue-50 flex items-center justify-between gap-2 ${cur === val ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-700'}">
+          class="w-full text-left px-2.5 py-1.5 hover:bg-blue-50 flex items-center justify-between ${activeSite === val ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-700'}">
           <span class="truncate font-mono">${esc(label)}</span>
-          ${sub ? `<span class="text-[10px] text-slate-400 shrink-0">${esc(sub)}</span>` : ''}
+          ${activeSite === val ? '<i class="fa-solid fa-check text-[9px]"></i>' : ''}
         </button>`;
 
       let html = '';
-      if (!q) html += opt('ALL', `Tất cả Điểm / Site (${DATA.sitesMeta.length})`, '');
+      if (!q) html += opt('ALL', `Tất cả Site (${ALL_SITES.length})`);
       if (l4.length) {
-        html += `<div class="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase bg-slate-50 border-y border-slate-100">Cấp L4 / R7 (${l4.length})</div>`;
-        html += l4.map(x => opt(x.site, x.site, `${x.totalSn} SN`)).join('');
+        html += `<div class="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase bg-slate-50 border-y border-slate-100">L4 (${l4.length})</div>`;
+        html += l4.map(s => opt(s.site, s.site)).join('');
       }
       if (r6p.length) {
-        html += `<div class="px-2.5 py-1 text-[10px] font-bold text-amber-600 uppercase bg-amber-50/60 border-y border-slate-100">Cấp R6 · Nguồn (${r6p.length})</div>`;
-        html += r6p.map(x => opt(x.site, x.site, `${x.powerSn} SN`)).join('');
+        html += `<div class="px-2.5 py-1 text-[10px] font-bold text-amber-600 uppercase bg-amber-50/70 border-y border-slate-100">R6 Power (${r6p.length})</div>`;
+        html += r6p.map(s => opt(s.site, s.site)).join('');
       }
       if (r6i.length) {
-        html += `<div class="px-2.5 py-1 text-[10px] font-bold text-blue-600 uppercase bg-blue-50/60 border-y border-slate-100">Cấp R6 · IP (${r6i.length})</div>`;
-        html += r6i.map(x => opt(x.site, x.site, `${x.ipSn} SN`)).join('');
+        html += `<div class="px-2.5 py-1 text-[10px] font-bold text-blue-600 uppercase bg-blue-50/70 border-y border-slate-100">R6 IP (${r6i.length})</div>`;
+        html += r6i.map(s => opt(s.site, s.site)).join('');
       }
-      if (!html) html = `<div class="px-3 py-3 text-center text-slate-400">Không thấy mã điểm nào</div>`;
-      listEl.innerHTML = html;
+      if (!html) html = '<div class="px-3 py-3 text-center text-slate-400">Không tìm thấy Site</div>';
+      document.getElementById('siteMenuList').innerHTML = html;
     };
 
-    window.filterSiteMenu = (val) => renderSiteMenu(val);
     window.toggleSiteDropdown = (e) => {
       e.stopPropagation();
       const m = document.getElementById('siteFilterMenu');
@@ -537,512 +465,243 @@
         setTimeout(() => document.getElementById('siteQuickSearch').focus(), 30);
       }
     };
+
     window.selectSite = (val) => {
+      activeSite = val;
       document.getElementById('siteFilter').value = val;
-      document.getElementById('siteFilterLabel').textContent = val === 'ALL' ? `Tất cả Điểm / Site (${DATA.sitesMeta.length})` : val;
+      document.getElementById('siteFilterLabel').textContent = val === 'ALL' ? 'Tất cả Site' : val;
       document.getElementById('siteFilterMenu').classList.add('hidden');
-      if (val !== 'ALL' && currentView === 'sites') expandedSites.add(val);
-      visibleLimit = 40;
-      render();
+      visibleLimit = 50;
+      renderBoxes();
     };
+
     document.addEventListener('click', () => {
       document.getElementById('siteFilterMenu').classList.add('hidden');
       document.getElementById('mobileHeaderMenu').classList.add('hidden');
     });
-
     window.toggleMobileHeaderMenu = (e) => {
       e.stopPropagation();
       document.getElementById('mobileHeaderMenu').classList.toggle('hidden');
     };
     window.closeMobileHeaderMenu = () => document.getElementById('mobileHeaderMenu').classList.add('hidden');
-    window.openInfoModal = () => document.getElementById('infoModal').classList.remove('hidden');
-    window.closeInfoModal = () => document.getElementById('infoModal').classList.add('hidden');
 
-    window.switchView = (v) => {
-      currentView = v;
-      visibleLimit = v === 'sites' ? 40 : (v === 'boxes' ? 40 : 80);
-      document.querySelectorAll('.view-tab').forEach(btn => {
-        const active = btn.dataset.view === v;
-        btn.className = active
-          ? 'view-tab px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-sm'
-          : 'view-tab px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700';
-      });
-      render();
+    window.setLotFilter = (lot) => {
+      activeLot = lot;
+      document.getElementById('btnLotALL').className = lot === 'ALL'
+        ? 'px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-bold'
+        : 'px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700';
+      document.getElementById('btnLotPOWER').className = lot === 'POWER'
+        ? 'px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold'
+        : 'px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-800';
+      document.getElementById('btnLotIP').className = lot === 'IP'
+        ? 'px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[11px] font-bold'
+        : 'px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[11px] font-bold text-blue-800';
+      visibleLimit = 50;
+      renderBoxes();
     };
 
-    window.setExtraTab = (t) => { currentExtraTab = t; visibleLimit = 80; render(); };
-    window.setSnScope = (sc) => { currentSnScope = sc; visibleLimit = 80; render(); };
-
-    window.debouncedSearch = () => {
+    window.debouncedRender = (ms = 120) => {
       const val = document.getElementById('searchInput').value;
       document.getElementById('btnClearSearch').classList.toggle('hidden', !val);
       clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(() => { visibleLimit = 50; render(); }, 120);
+      debounceTimer = setTimeout(() => { visibleLimit = 50; renderBoxes(); }, ms);
     };
     window.clearSearch = () => {
       document.getElementById('searchInput').value = '';
       document.getElementById('btnClearSearch').classList.add('hidden');
-      visibleLimit = 40;
-      render();
+      visibleLimit = 50;
+      renderBoxes();
     };
-    window.onFilterChange = () => { visibleLimit = 40; render(); };
     window.resetAllFilters = () => {
       document.getElementById('searchInput').value = '';
       document.getElementById('btnClearSearch').classList.add('hidden');
+      activeSite = 'ALL';
       document.getElementById('siteFilter').value = 'ALL';
-      document.getElementById('siteFilterLabel').textContent = `Tất cả Điểm / Site (${DATA.sitesMeta.length})`;
+      document.getElementById('siteFilterLabel').textContent = 'Tất cả Site';
       document.getElementById('siteQuickSearch').value = '';
-      document.getElementById('levelFilter').value = 'ALL';
-      document.getElementById('lotFilter').value = 'ALL';
-      currentSnScope = 'ALL';
-      visibleLimit = 40;
-      render();
+      setLotFilter('ALL');
     };
-    window.loadMore = () => { visibleLimit += 60; render(); };
+    window.loadMore = () => { visibleLimit += 50; renderBoxes(); };
 
-    window.toggleSiteExpand = (site) => {
-      if (expandedSites.has(site)) expandedSites.delete(site);
-      else expandedSites.add(site);
-      render();
-    };
-    window.toggleBoxExpand = (box) => {
-      if (expandedBoxes.has(box)) expandedBoxes.delete(box);
-      else expandedBoxes.add(box);
-      render();
-    };
-
-    // Build item table HTML for a site lot
-    const renderLotTable = (siteInfo, lotLabel, badgeCls, q) => {
-      if (!siteInfo) return '';
-      const qLow = q.toLowerCase();
-      const items = siteInfo.items || [];
-      let rowsHtml = '';
-      for (const it of items) {
-        if (it.g) {
-          rowsHtml += `
-            <tr class="${it.extra ? 'bg-amber-50 text-amber-900' : 'bg-slate-100/90 text-slate-800'} font-bold text-[11px]">
-              <td class="px-2 py-1 whitespace-nowrap">${esc(it.stt || '')}</td>
-              <td class="px-2 py-1" colspan="7">${hi(it.model || '', q)} ${it.qty != null ? `<span class="ml-1 text-slate-500 font-mono">(${esc(it.qty)})</span>` : ''}</td>
-            </tr>`;
-          continue;
-        }
-        const matchText = !qLow || [
-          it.model, it.desc, it.box, it.ctn, it.case, it.container, it.waybill, it.snNote,
-          ...(it.sns || [])
-        ].some(v => String(v || '').toLowerCase().includes(qLow));
-        if (!matchText && qLow && !(siteInfo.site.toLowerCase().includes(qLow))) continue;
-
-        const sns = it.sns || [];
-        let snHtml = '';
-        if (sns.length) {
-          snHtml = `<div class="flex flex-wrap gap-1">${sns.map(sn =>
-            `<button type="button" onclick="copyText('${esc(sn)}','SN')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-100 text-slate-800 hover:text-blue-800 font-mono text-[10px] border border-slate-200" title="Bấm copy SN">${hi(sn, q)}</button>`
-          ).join('')}</div>`;
-        } else if (it.snNote) {
-          snHtml = `<span class="text-[10px] text-slate-400 italic">${esc(it.snNote)}</span>`;
-        } else {
-          snHtml = `<span class="text-[10px] text-slate-300">—</span>`;
-        }
-
-        const boxHtml = it.box
-          ? `<button type="button" onclick="copyText('${esc(it.box)}','Box')" class="font-mono text-[11px] font-semibold text-blue-700 hover:underline">${hi(it.box, q)}</button>`
-          : '<span class="text-slate-300">—</span>';
-
-        rowsHtml += `
-          <tr class="hover:bg-blue-50/30 border-t border-slate-100 align-top ${it.extra ? 'bg-amber-50/30' : ''}">
-            <td class="px-2 py-1.5 font-mono text-[11px] font-semibold text-slate-800 whitespace-nowrap">${hi(it.model || '—', q)}</td>
-            <td class="px-2 py-1.5 text-[11px] text-slate-600 min-w-[200px]">
-              <div>${hi(it.desc || '', q)}</div>
-              ${it.note ? `<div class="text-[10px] text-amber-700 mt-0.5"><i class="fa-solid fa-note-sticky mr-1"></i>${esc(it.note)}</div>` : ''}
-            </td>
-            <td class="px-2 py-1.5 text-center font-mono text-[11px] whitespace-nowrap">${esc(it.qty ?? '')}${it.unit ? `<span class="text-[10px] text-slate-400 ml-0.5">${esc(it.unit)}</span>` : ''}</td>
-            <td class="px-2 py-1.5 min-w-[160px]">${snHtml}</td>
-            <td class="px-2 py-1.5 whitespace-nowrap">${boxHtml}${it.ctn ? `<div class="text-[10px] text-slate-500 font-mono">CTN: ${hi(it.ctn, q)}</div>` : ''}</td>
-            <td class="px-2 py-1.5 text-center font-mono text-[11px] whitespace-nowrap">${hi(it.case || '—', q)}</td>
-            <td class="px-2 py-1.5 font-mono text-[10px] text-slate-600 whitespace-nowrap">${hi(it.container || '—', q)}</td>
-            <td class="px-2 py-1.5 font-mono text-[10px] text-slate-500 whitespace-nowrap">${hi(it.waybill || '—', q)}</td>
-          </tr>`;
-      }
-
-      if (!rowsHtml) return '';
-      return `
-        <div class="border border-slate-200 rounded-lg overflow-hidden">
-          <div class="px-2.5 py-1.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeCls}">${lotLabel}</span>
-              <span class="text-[11px] font-mono font-bold text-slate-700">${siteInfo.snCount} SN</span>
-            </div>
-            ${siteInfo.config ? `<span class="text-[10px] text-slate-500 truncate max-w-full">${esc(siteInfo.config)}</span>` : ''}
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead class="bg-slate-50/70 text-[10px] text-slate-500 uppercase">
-                <tr>
-                  <th class="px-2 py-1.5">Model / Mã</th>
-                  <th class="px-2 py-1.5">Mô tả</th>
-                  <th class="px-2 py-1.5 text-center">SL</th>
-                  <th class="px-2 py-1.5">Serial Number (bấm copy)</th>
-                  <th class="px-2 py-1.5">Box / Hộp con</th>
-                  <th class="px-2 py-1.5 text-center">Case</th>
-                  <th class="px-2 py-1.5">Container</th>
-                  <th class="px-2 py-1.5">Vận đơn</th>
-                </tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
-          </div>
-        </div>`;
-    };
-
-    // Main Render
-    const render = () => {
+    // Main Render (Box-First Cards matching Dot 2)
+    const renderBoxes = () => {
       const q = document.getElementById('searchInput').value.trim();
       const qLow = q.toLowerCase();
-      const siteVal = document.getElementById('siteFilter').value;
-      const levelVal = document.getElementById('levelFilter').value;
-      const lotVal = document.getElementById('lotFilter').value;
-      const container = document.getElementById('resultsContainer');
-      const loadMoreWrap = document.getElementById('loadMoreWrap');
-      const countBadge = document.getElementById('filteredCountBadge');
+      const container = document.getElementById('boxListContainer');
+      const filtered = ALL_BOXES.filter(b => {
+        if (activeLot !== 'ALL' && b.lot !== activeLot) return false;
+        if (activeSite !== 'ALL' && !b.sites.includes(activeSite)) return false;
+        if (qLow && !b.searchBlob.includes(qLow)) return false;
+        return true;
+      });
+      lastFiltered = filtered;
 
-      if (currentView === 'sites') {
-        const filtered = DATA.sitesMeta.filter(sm => {
-          if (siteVal !== 'ALL' && sm.site !== siteVal) return false;
-          if (levelVal !== 'ALL' && sm.level !== levelVal) return false;
-          if (lotVal === 'POWER' && !sm.hasPower) return false;
-          if (lotVal === 'IP' && !sm.hasIP) return false;
-          if (qLow && !siteSearchBlob.get(sm.site).includes(qLow)) return false;
-          return true;
-        });
-        lastFilteredData = filtered;
-        countBadge.textContent = `${filtered.length} điểm`;
+      const isFiltered = !!(qLow || activeLot !== 'ALL' || activeSite !== 'ALL');
+      const badge = document.getElementById('filteredCountBadge');
+      badge.textContent = `${filtered.length}/${ALL_BOXES.length} box`;
+      badge.className = isFiltered
+        ? 'text-[11px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded px-1.5 py-0.5'
+        : 'text-[11px] font-mono text-slate-500 hidden sm:inline px-1.5';
 
-        const slice = filtered.slice(0, visibleLimit);
-        const remain = filtered.length - slice.length;
-        loadMoreWrap.classList.toggle('hidden', remain <= 0);
-        document.getElementById('loadMoreRemain').textContent = remain.toLocaleString('vi-VN');
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="bg-white p-6 rounded-xl border border-slate-200 text-center text-slate-400">
+            <i class="fa-solid fa-box-open text-3xl mb-2 text-slate-300"></i>
+            <p class="font-medium text-xs sm:text-sm">Không tìm thấy Box nào phù hợp.</p>
+          </div>`;
+        document.getElementById('loadMoreWrap').classList.add('hidden');
+        return;
+      }
 
-        if (!slice.length) {
-          container.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-xs">Không tìm thấy điểm triển khai phù hợp với bộ lọc.</div>`;
-          return;
-        }
+      const slice = filtered.slice(0, visibleLimit);
+      const remain = filtered.length - slice.length;
+      document.getElementById('loadMoreWrap').classList.toggle('hidden', remain <= 0);
+      document.getElementById('loadMoreRemain').textContent = remain;
 
-        // Auto-expand if only 1-2 matches (e.g. searching exact SN or selecting 1 site)
-        const autoExpand = filtered.length <= 2;
+      container.innerHTML = slice.map(b => {
+        const lotBadge = b.lot === 'POWER'
+          ? '<span class="bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-bold px-1.5 py-0.5 rounded">POWER</span>'
+          : '<span class="bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-bold px-1.5 py-0.5 rounded">IP</span>';
 
-        container.innerHTML = slice.map(sm => {
-          const isOpen = autoExpand || expandedSites.has(sm.site);
-          const pInfo = DATA.powerSites[sm.site];
-          const ipInfo = DATA.ipSites[sm.site];
-          const showP = (lotVal === 'ALL' || lotVal === 'POWER') && pInfo;
-          const showIP = (lotVal === 'ALL' || lotVal === 'IP') && ipInfo;
-
-          const lvBadge = sm.level === 'R7'
-            ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">R7</span>`
-            : `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">R6</span>`;
-          const lotBadges = [
-            sm.hasPower ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Nguồn: ${sm.powerSn} SN</span>` : '',
-            sm.hasIP ? `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">IP: ${sm.ipSn} SN</span>` : '',
-          ].join('');
-
-          const detailHtml = isOpen ? `
-            <div class="p-2.5 pt-0 space-y-2.5 border-t border-slate-100 bg-white rounded-b-xl">
-              <div class="pt-2 flex flex-wrap gap-1.5 text-[10px] text-slate-600">
-                <span class="font-semibold">Container:</span> ${sm.containers.map(c => `<code class="bg-slate-100 px-1 rounded font-mono">${esc(c)}</code>`).join(' ') || '—'}
-                <span class="mx-1 text-slate-300">|</span>
-                <span class="font-semibold">Vận đơn:</span> ${sm.waybills.map(w => `<code class="bg-slate-100 px-1 rounded font-mono">${esc(w)}</code>`).join(' ') || '—'}
+        return `
+          <div onclick="openDetailModal('${esc(b.box)}')"
+               class="cursor-pointer bg-white hover:border-blue-400 hover:shadow-md px-3 py-2.5 rounded-xl border border-slate-200 shadow-sm transition flex flex-col sm:flex-row gap-2 items-start sm:items-center justify-between">
+            <div class="flex-1 min-w-0 w-full space-y-1">
+              <!-- Dòng 1: Box Name + Lô + Nhãn dán SITE-DOT3 -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="bg-slate-800 text-white font-mono font-bold px-2 py-0.5 rounded text-xs sm:text-sm">${hi(b.box, q)}</span>
+                ${lotBadge}
+                <span class="bg-amber-100 text-amber-950 border border-amber-300 font-mono font-bold px-1.5 py-0.5 rounded text-[11px]" title="Nhãn dán">
+                  <i class="fa-solid fa-tag text-amber-700 mr-1 text-[10px]"></i>${hi(b.labelCode, q)}
+                </span>
               </div>
-              ${showP ? renderLotTable(pInfo, 'NGUỒN (POWER)', 'bg-amber-100 text-amber-900', q) : ''}
-              ${showIP ? renderLotTable(ipInfo, 'THIẾT BỊ IP', 'bg-blue-100 text-blue-900', q) : ''}
-            </div>` : '';
-
-          return `
-            <div class="bg-white rounded-xl border ${isOpen ? 'border-blue-300 shadow-md' : 'border-slate-200 shadow-sm'} overflow-hidden">
-              <button type="button" onclick="toggleSiteExpand('${esc(sm.site)}')"
-                class="w-full px-3 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-left hover:bg-slate-50 transition">
-                <div class="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
-                  <i class="fa-solid fa-chevron-${isOpen ? 'down' : 'right'} text-slate-400 text-[10px] w-3"></i>
-                  <span class="font-mono font-black text-sm text-slate-900">${hi(sm.site, q)}</span>
-                  ${lvBadge}
-                  ${lotBadges}
-                </div>
-                <div class="flex items-center gap-2 text-[10px] font-mono text-slate-500 shrink-0 flex-wrap">
-                  <span class="px-1.5 py-0.5 bg-slate-100 rounded border border-slate-200">${sm.boxes.length} Box</span>
-                  <span class="hidden md:inline max-w-[260px] truncate">Case: ${esc(sm.cases.slice(0, 6).join(', '))}${sm.cases.length > 6 ? '…' : ''}</span>
-                  <span class="font-bold text-slate-700">${sm.totalSn} SN</span>
-                </div>
-              </button>
-              ${detailHtml}
-            </div>`;
-        }).join('');
-        return;
-      }
-
-      if (currentView === 'sn') {
-        const filtered = snList.filter(r => {
-          if (currentSnScope !== 'ALL' && r.scope !== currentSnScope) return false;
-          if (siteVal !== 'ALL' && r.site !== siteVal) return false;
-          if (levelVal !== 'ALL' && r.level !== levelVal) return false;
-          if (lotVal !== 'ALL' && r.lot !== lotVal) return false;
-          if (qLow) {
-            return r.sn.toLowerCase().includes(qLow)
-              || r.model.toLowerCase().includes(qLow)
-              || r.site.toLowerCase().includes(qLow)
-              || r.box.toLowerCase().includes(qLow)
-              || r.ctn.toLowerCase().includes(qLow)
-              || r.case.toLowerCase().includes(qLow)
-              || r.container.toLowerCase().includes(qLow);
-          }
-          return true;
-        });
-        lastFilteredData = filtered;
-        countBadge.textContent = `${filtered.length.toLocaleString('vi-VN')} SN`;
-
-        const slice = filtered.slice(0, visibleLimit);
-        const remain = filtered.length - slice.length;
-        loadMoreWrap.classList.toggle('hidden', remain <= 0);
-        document.getElementById('loadMoreRemain').textContent = remain.toLocaleString('vi-VN');
-
-        const scopeBtn = (val, label) => `
-          <button type="button" onclick="setSnScope('${val}')"
-            class="px-2.5 py-1 rounded-md text-[11px] font-bold ${currentSnScope === val ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${label}</button>`;
-
-        container.innerHTML = `
-          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5">
-                ${scopeBtn('ALL', 'Tất cả SN')}
-                ${scopeBtn('ASSIGNED', 'Đã phân bổ (8.474)')}
-                ${scopeBtn('TONKHO', 'Tồn kho Nguồn (1.115)')}
+              <!-- Dòng 2: Số dòng vật tư · S/N · Container -->
+              <div class="text-[11px] text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span class="font-semibold text-blue-700">${b.items.length} vật tư</span>
+                <span>·</span>
+                <span class="font-mono text-slate-700">${b.snCount} S/N</span>
+                ${b.containers.length ? `<span>·</span><span class="font-mono text-slate-500">Cont: ${hi(b.containers.join(', '), q)}</span>` : ''}
               </div>
-              <span class="text-[11px] text-slate-500 font-mono">Hiển thị ${slice.length.toLocaleString('vi-VN')} / ${filtered.length.toLocaleString('vi-VN')}</span>
             </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-[11px]">
-                <thead class="bg-slate-50 text-[10px] text-slate-500 uppercase border-b border-slate-200">
-                  <tr>
-                    <th class="px-2.5 py-2">Serial Number</th>
-                    <th class="px-2.5 py-2">Model</th>
-                    <th class="px-2.5 py-2">Điểm triển khai</th>
-                    <th class="px-2.5 py-2">Cấp / Lô</th>
-                    <th class="px-2.5 py-2">Box Name</th>
-                    <th class="px-2.5 py-2">Hộp con</th>
-                    <th class="px-2.5 py-2 text-center">Case</th>
-                    <th class="px-2.5 py-2">Container</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${slice.map(r => `
-                    <tr class="hover:bg-blue-50/40">
-                      <td class="px-2.5 py-1.5 font-mono font-bold text-slate-900 whitespace-nowrap">
-                        <button type="button" onclick="copyText('${esc(r.sn)}','SN')" class="hover:text-blue-700">${hi(r.sn, q)}</button>
-                      </td>
-                      <td class="px-2.5 py-1.5 font-mono text-slate-700 whitespace-nowrap">${hi(r.model, q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono whitespace-nowrap ${r.scope === 'TONKHO' ? 'text-amber-700 font-semibold' : 'text-blue-700 font-semibold'}">${hi(r.site, q)}</td>
-                      <td class="px-2.5 py-1.5 whitespace-nowrap">
-                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.lot === 'POWER' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">${r.lot === 'POWER' ? 'Nguồn' : 'IP'}</span>
-                        <span class="text-[10px] text-slate-500 ml-1">${esc(r.level)}</span>
-                      </td>
-                      <td class="px-2.5 py-1.5 font-mono whitespace-nowrap"><button type="button" onclick="copyText('${esc(r.box)}','Box')" class="text-blue-700 hover:underline">${hi(r.box || '—', q)}</button></td>
-                      <td class="px-2.5 py-1.5 font-mono text-slate-600 whitespace-nowrap">${hi(r.ctn || '—', q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono text-center whitespace-nowrap">${hi(r.case || '—', q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono text-[10px] text-slate-500 whitespace-nowrap">${hi(r.container || '—', q)}</td>
-                    </tr>`).join('')}
-                </tbody>
-              </table>
-            </div>
+            <button type="button" onclick="event.stopPropagation(); openDetailModal('${esc(b.box)}')"
+                    class="self-end sm:self-center shrink-0 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm">
+              <i class="fa-solid fa-table-list"></i><span>Xem vật tư</span>
+            </button>
           </div>`;
-        return;
-      }
-
-      if (currentView === 'boxes') {
-        const filtered = boxList.filter(b => {
-          if (siteVal !== 'ALL' && !b.sites.includes(siteVal)) return false;
-          if (lotVal !== 'ALL' && !b.lots.includes(lotVal)) return false;
-          if (qLow) {
-            return b.box.toLowerCase().includes(qLow)
-              || b.sites.some(s => s.toLowerCase().includes(qLow))
-              || b.cases.some(c => c.toLowerCase().includes(qLow))
-              || b.containers.some(c => c.toLowerCase().includes(qLow))
-              || b.models.some(([m]) => m.toLowerCase().includes(qLow));
-          }
-          return true;
-        });
-        lastFilteredData = filtered;
-        countBadge.textContent = `${filtered.length} Box`;
-
-        const slice = filtered.slice(0, visibleLimit);
-        const remain = filtered.length - slice.length;
-        loadMoreWrap.classList.toggle('hidden', remain <= 0);
-        document.getElementById('loadMoreRemain').textContent = remain.toLocaleString('vi-VN');
-
-        container.innerHTML = slice.map(b => {
-          const isOpen = filtered.length <= 2 || expandedBoxes.has(b.box);
-          return `
-            <div class="bg-white rounded-xl border ${isOpen ? 'border-indigo-300 shadow-md' : 'border-slate-200 shadow-sm'} overflow-hidden">
-              <button type="button" onclick="toggleBoxExpand('${esc(b.box)}')" class="w-full px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-slate-50">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <i class="fa-solid fa-chevron-${isOpen ? 'down' : 'right'} text-slate-400 text-[10px] w-3"></i>
-                  <span class="font-mono font-black text-sm text-indigo-800">${hi(b.box, q)}</span>
-                  ${b.lots.map(l => `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${l === 'POWER' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">${l === 'POWER' ? 'Nguồn' : 'IP'}</span>`).join('')}
-                </div>
-                <div class="flex items-center gap-2 text-[10px] font-mono text-slate-600">
-                  <span>Case: <b>${esc(b.cases.join(', ') || '—')}</b></span>
-                  <span>${b.sites.length} điểm</span>
-                  <span class="font-bold text-slate-800">${b.snCount} SN</span>
-                </div>
-              </button>
-              ${isOpen ? `
-                <div class="px-3 pb-3 pt-2 border-t border-slate-100 text-[11px] space-y-2">
-                  <div class="flex flex-wrap gap-x-4 gap-y-1 text-slate-600">
-                    <div><b>Container:</b> <span class="font-mono">${esc(b.containers.join(', ') || '—')}</span></div>
-                    <div><b>Vận đơn:</b> <span class="font-mono">${esc(b.waybills.join(', ') || '—')}</span></div>
-                  </div>
-                  <div>
-                    <div class="font-semibold text-slate-700 mb-1">Model trong Box:</div>
-                    <div class="flex flex-wrap gap-1">${b.models.map(([m, cnt]) => `<span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px]">${hi(m, q)}${cnt ? ` <b>(${cnt} SN)</b>` : ''}</span>`).join('')}</div>
-                  </div>
-                  <div>
-                    <div class="font-semibold text-slate-700 mb-1">Thuộc điểm triển khai (${b.sites.length}):</div>
-                    <div class="flex flex-wrap gap-1">${b.sites.map(s => `<button type="button" onclick="selectSite('${esc(s)}'); switchView('sites')" class="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-mono text-[10px]">${hi(s, q)}</button>`).join('')}</div>
-                  </div>
-                </div>` : ''}
-            </div>`;
-        }).join('');
-        return;
-      }
-
-      // extras view
-      const subBar = `
-        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-2 flex-wrap">
-          <button type="button" onclick="setExtraTab('tonkho')" class="px-2.5 py-1 rounded-md text-[11px] font-bold ${currentExtraTab === 'tonkho' ? 'bg-amber-600 text-white' : 'bg-white border border-slate-300 text-slate-700'}">
-            Tồn kho ngoài BoQ - Nguồn (${DATA.tonKho.length.toLocaleString('vi-VN')})
-          </button>
-          <button type="button" onclick="setExtraTab('vtchung')" class="px-2.5 py-1 rounded-md text-[11px] font-bold ${currentExtraTab === 'vtchung' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-300 text-slate-700'}">
-            Vật tư chung - IP (${DATA.vatTuChung.length})
-          </button>
-        </div>`;
-
-      if (currentExtraTab === 'tonkho') {
-        const filtered = DATA.tonKho.filter(r => !qLow || [r.model, r.desc, r.box, r.case, r.sn, r.pl].some(v => String(v || '').toLowerCase().includes(qLow)));
-        lastFilteredData = filtered;
-        countBadge.textContent = `${filtered.length} tồn kho`;
-        const slice = filtered.slice(0, visibleLimit);
-        const remain = filtered.length - slice.length;
-        loadMoreWrap.classList.toggle('hidden', remain <= 0);
-        document.getElementById('loadMoreRemain').textContent = remain.toLocaleString('vi-VN');
-
-        container.innerHTML = `
-          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            ${subBar}
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-[11px]">
-                <thead class="bg-slate-50 text-[10px] text-slate-500 uppercase border-b border-slate-200">
-                  <tr>
-                    <th class="px-2.5 py-2">Model</th>
-                    <th class="px-2.5 py-2">Mô tả</th>
-                    <th class="px-2.5 py-2">Serial Number</th>
-                    <th class="px-2.5 py-2">Box</th>
-                    <th class="px-2.5 py-2">Hộp con</th>
-                    <th class="px-2.5 py-2 text-center">Case</th>
-                    <th class="px-2.5 py-2">P/L No.</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${slice.map(r => `
-                    <tr class="hover:bg-amber-50/30">
-                      <td class="px-2.5 py-1.5 font-mono font-bold whitespace-nowrap">${hi(r.model, q)}</td>
-                      <td class="px-2.5 py-1.5 text-slate-600 min-w-[200px]">${hi(r.desc, q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono font-semibold whitespace-nowrap"><button type="button" onclick="copyText('${esc(r.sn)}','SN')" class="hover:text-blue-700">${hi(r.sn, q)}</button></td>
-                      <td class="px-2.5 py-1.5 font-mono text-blue-700 whitespace-nowrap">${hi(r.box, q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono text-slate-500 whitespace-nowrap">${hi(r.ctn || '—', q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono text-center whitespace-nowrap">${hi(r.case, q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono text-[10px] text-slate-500 whitespace-nowrap">${hi(r.pl, q)}</td>
-                    </tr>`).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>`;
-      } else {
-        const filtered = DATA.vatTuChung.filter(r => !qLow || [r.model, r.desc, r.box, r.case, r.container, r.note].some(v => String(v || '').toLowerCase().includes(qLow)));
-        lastFilteredData = filtered;
-        countBadge.textContent = `${filtered.length} dòng VT chung`;
-        loadMoreWrap.classList.add('hidden');
-
-        container.innerHTML = `
-          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            ${subBar}
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-[11px]">
-                <thead class="bg-slate-50 text-[10px] text-slate-500 uppercase border-b border-slate-200">
-                  <tr>
-                    <th class="px-2.5 py-2">TT</th>
-                    <th class="px-2.5 py-2">Model</th>
-                    <th class="px-2.5 py-2">Mô tả</th>
-                    <th class="px-2.5 py-2 text-center">SL</th>
-                    <th class="px-2.5 py-2">Box</th>
-                    <th class="px-2.5 py-2 text-center">Case</th>
-                    <th class="px-2.5 py-2">Container</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${filtered.map(r => `
-                    <tr class="hover:bg-indigo-50/30">
-                      <td class="px-2.5 py-1.5 font-mono text-slate-500">${esc(r.stt)}</td>
-                      <td class="px-2.5 py-1.5 font-mono font-bold whitespace-nowrap">${hi(r.model, q)}</td>
-                      <td class="px-2.5 py-1.5 text-slate-600 min-w-[220px]">${hi(r.desc, q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono text-center whitespace-nowrap">${esc(r.qty)} <span class="text-[10px] text-slate-400">${esc(r.unit)}</span></td>
-                      <td class="px-2.5 py-1.5 font-mono text-blue-700 whitespace-nowrap">${hi(r.box, q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono text-center whitespace-nowrap">${hi(r.case, q)}</td>
-                      <td class="px-2.5 py-1.5 font-mono text-[10px] text-slate-500 whitespace-nowrap">${hi(r.container, q)}</td>
-                    </tr>`).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>`;
-      }
+      }).join('');
     };
 
-    // Export Excel
-    window.exportCurrentViewExcel = async () => {
+    // Detail Modal (5 exact columns: Tên, Model, Số lượng, S/N, Container No)
+    window.openDetailModal = (boxName) => {
+      const b = boxMap.has(boxName) ? ALL_BOXES.find(x => x.box === boxName) : null;
+      if (!b) return;
+      currentModalBox = b;
+      document.getElementById('modalBoxName').textContent = b.box;
+      document.getElementById('modalLotBadge').innerHTML = b.lot === 'POWER'
+        ? '<span class="bg-amber-100 text-amber-900 text-[10px] font-bold px-1.5 py-0.5 rounded">POWER</span>'
+        : '<span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-1.5 py-0.5 rounded">IP</span>';
+      document.getElementById('modalLabelBadge').innerHTML = `<i class="fa-solid fa-tag mr-1 text-[10px]"></i>${esc(b.labelCode)}`;
+      document.getElementById('modalSiteSubtitle').textContent = b.isShared
+        ? `Gộp ${b.sites.length} site: ${b.sites.slice(0, 8).join(', ')}${b.sites.length > 8 ? '…' : ''}`
+        : `Site: ${b.sites[0]}`;
+
+      const wrap = document.getElementById('modalSiteFilterWrap');
+      const sel = document.getElementById('modalSiteSelect');
+      if (b.isShared) {
+        wrap.classList.remove('hidden');
+        sel.innerHTML = `<option value="ALL">Tất cả (${b.sites.length} site)</option>` +
+          b.sites.map(s => `<option value="${esc(s)}" ${activeSite === s ? 'selected' : ''}>${esc(s)}</option>`).join('');
+      } else {
+        wrap.classList.add('hidden');
+        sel.innerHTML = '';
+      }
+
+      renderModalTable();
+      document.getElementById('detailModal').classList.remove('hidden');
+    };
+
+    window.renderModalTable = () => {
+      const b = currentModalBox;
+      if (!b) return;
+      const selSite = b.isShared ? (document.getElementById('modalSiteSelect').value || 'ALL') : 'ALL';
+      const rows = selSite === 'ALL' ? b.items : b.items.filter(it => it.site === selSite);
+      if (b.isShared) {
+        document.getElementById('modalRowCount').textContent = `${rows.length} dòng vật tư`;
+      }
+
+      document.getElementById('modalTableBody').innerHTML = rows.map(it => {
+        const snHtml = it.sns.length
+          ? `<div class="flex flex-wrap gap-1">${it.sns.map(sn =>
+              `<button type="button" onclick="copyText('${esc(sn)}','S/N')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-100 text-slate-800 hover:text-blue-800 font-mono text-[11px] border border-slate-200" title="Bấm để copy S/N">${esc(sn)}</button>`
+            ).join('')}</div>`
+          : '<span class="text-slate-300">—</span>';
+
+        return `
+          <tr class="hover:bg-blue-50/40 align-top">
+            <td class="px-3 py-2 text-slate-800">
+              ${b.isShared ? `<div class="inline-block mb-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 font-mono text-[10px] font-bold text-amber-900">${esc(it.site)}-DOT3</div>` : ''}
+              <div class="leading-snug">${esc(it.name)}</div>
+            </td>
+            <td class="px-3 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap">${esc(it.model || '—')}</td>
+            <td class="px-3 py-2 font-mono font-bold text-center text-slate-900 whitespace-nowrap">${esc(it.qty ?? '—')}${it.unit ? `<span class="text-[10px] font-normal text-slate-500 ml-0.5">${esc(it.unit)}</span>` : ''}</td>
+            <td class="px-3 py-2">${snHtml}</td>
+            <td class="px-3 py-2 font-mono text-slate-700 whitespace-nowrap">${esc(it.container || '—')}</td>
+          </tr>`;
+      }).join('');
+    };
+
+    window.closeDetailModal = () => {
+      document.getElementById('detailModal').classList.add('hidden');
+      currentModalBox = null;
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDetailModal();
+        closeScannerModal();
+      }
+    });
+
+    // Export Excel (only the exact requested columns)
+    window.exportFilteredExcel = async () => {
       try {
         if (typeof ExcelJS === 'undefined') throw new Error('Thiếu thư viện ExcelJS');
         const wb = new ExcelJS.Workbook();
-        const ws = wb.addWorksheet('Dot3_Export');
-        if (currentView === 'sites') {
-          ws.addRow(['Điểm triển khai', 'Cấp', 'SN Nguồn', 'SN IP', 'Tổng SN', 'Box Names', 'Cases', 'Containers', 'Vận đơn']);
-          lastFilteredData.forEach(s => ws.addRow([s.site, s.level, s.powerSn, s.ipSn, s.totalSn, s.boxes.join(', '), s.cases.join(', '), s.containers.join(', '), s.waybills.join(', ')]));
-        } else if (currentView === 'sn') {
-          ws.addRow(['Serial Number', 'Model', 'Điểm triển khai', 'Cấp', 'Lô', 'Phạm vi', 'Box Name', 'Hộp con', 'Case', 'Container', 'Vận đơn']);
-          lastFilteredData.forEach(r => ws.addRow([r.sn, r.model, r.site, r.level, r.lot, r.scope, r.box, r.ctn, r.case, r.container, r.waybill]));
-        } else if (currentView === 'boxes') {
-          ws.addRow(['Box Name', 'Lô', 'Số SN', 'Cases', 'Containers', 'Vận đơn', 'Điểm triển khai']);
-          lastFilteredData.forEach(b => ws.addRow([b.box, b.lots.join(', '), b.snCount, b.cases.join(', '), b.containers.join(', '), b.waybills.join(', '), b.sites.join(', ')]));
-        } else if (currentExtraTab === 'tonkho') {
-          ws.addRow(['Model', 'Mô tả', 'Serial Number', 'Box', 'Hộp con', 'Case', 'P/L No.']);
-          lastFilteredData.forEach(r => ws.addRow([r.model, r.desc, r.sn, r.box, r.ctn, r.case, r.pl]));
-        } else {
-          ws.addRow(['TT', 'Model', 'Mô tả', 'SL', 'ĐVT', 'Box', 'Case', 'Container', 'Vận đơn']);
-          lastFilteredData.forEach(r => ws.addRow([r.stt, r.model, r.desc, r.qty, r.unit, r.box, r.case, r.container, r.waybill]));
-        }
+        const ws = wb.addWorksheet('Dot3_Boxes');
+        ws.addRow(['Box Name', 'Nhãn dán', 'Site', 'Tên', 'Model', 'Số lượng', 'S/N', 'Container No']);
         ws.getRow(1).font = { bold: true };
+        for (const b of lastFiltered) {
+          for (const it of b.items) {
+            if (activeSite !== 'ALL' && it.site !== activeSite) continue;
+            ws.addRow([
+              b.box,
+              `${it.site}-DOT3`,
+              it.site,
+              it.name,
+              it.model,
+              it.qty ?? '',
+              it.sns.join(', '),
+              it.container,
+            ]);
+          }
+        }
         const buf = await wb.xlsx.writeBuffer();
         const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `dot3-${currentView}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+        a.download = `dot3-box-${new Date().toISOString().slice(0, 10)}.xlsx`;
         a.click();
         URL.revokeObjectURL(a.href);
         copyText(a.download, 'Đã xuất file');
-      } catch (err) {
-        alert('Lỗi xuất Excel: ' + err.message);
+      } catch (e) {
+        alert('Lỗi xuất Excel: ' + e.message);
       }
     };
 
-    // Barcode Scanner
+    // Camera Barcode / QR Scanner
     window.openScannerModal = async () => {
       document.getElementById('scannerModal').classList.remove('hidden');
-      const status = document.getElementById('scanStatus');
+      const status = document.getElementById('scannerStatus');
       if (typeof Html5Qrcode === 'undefined') {
         status.textContent = 'Không tải được thư viện quét mã.';
         return;
@@ -1054,15 +713,19 @@
           { facingMode: 'environment' },
           { fps: 10, qrbox: { width: 260, height: 150 } },
           (decoded) => {
-            document.getElementById('searchInput').value = decoded.trim();
+            const val = decoded.trim();
+            document.getElementById('searchInput').value = val;
             document.getElementById('btnClearSearch').classList.remove('hidden');
-            copyText(decoded.trim(), 'Đã quét');
+            copyText(val, 'Đã quét');
             closeScannerModal();
-            switchView('sn');
+            renderBoxes();
+            // Auto open modal if exact box match
+            const exact = ALL_BOXES.find(b => b.box.toLowerCase() === val.toLowerCase());
+            if (exact) openDetailModal(exact.box);
           },
           () => {}
         );
-        status.textContent = 'Đưa mã vạch / QR vào khung đỏ...';
+        status.textContent = 'Hướng camera vào mã BOX NAME hoặc S/N...';
       } catch (e) {
         status.textContent = 'Không mở được camera: ' + e.message;
       }
@@ -1075,7 +738,7 @@
       }
     };
 
-    // Sticky bar shadow observer
+    // Sticky bar observer
     const obs = new IntersectionObserver(([entry]) => {
       const stuck = !entry.isIntersecting;
       document.getElementById('stickyControlBar').classList.toggle('is-stuck', stuck);
@@ -1083,9 +746,9 @@
     }, { threshold: 0 });
     obs.observe(document.getElementById('stickySentinel'));
 
-    // Initial render
+    // Init
     renderSiteMenu('');
-    render();
+    renderBoxes();
   })();
   </script>
 </body>

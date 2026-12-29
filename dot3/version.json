@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.29-01",
-  "updatedAt": "2026-12-29T10:15:00+07:00",
-  "notes": "Bản đầu tiên tra cứu hàng hóa Đợt 3 (LOT 5 - 15DEC HCM): Nguồn (223 điểm, 2.007 SN, 1.115 tồn kho) + IP (223 điểm, 6.467 SN, 62 vật tư chung)"
+  "version": "2026.12.29-02",
+  "updatedAt": "2026-12-29T10:28:00+07:00",
+  "notes": "Thiết kế lại theo đúng cơ chế hiển thị Box-first của bbnt-dot2-cloud.html, bỏ xác thực, nhãn dán SITE-DOT3, bảng 5 cột (Tên, Model, Số lượng, S/N, Container No)"
 }
