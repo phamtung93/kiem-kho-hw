@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.29-05",
-  "updatedAt": "2026-12-29T10:53:00+07:00",
-  "notes": "Quét barcode toàn khung (bỏ crop qrbox) để nhận mã nghiêng xéo/nhỏ nhanh hơn + nâng độ phân giải camera 1280x720; tối ưu check version mới (30s, focus/pageshow, nút bấm kiểm tra trên badge)"
+  "version": "2026.12.29-06",
+  "updatedAt": "2026-12-29T11:01:00+07:00",
+  "notes": "Nạp đủ 61 box còn thiếu từ sheet VAT TU CHUNG (file IP) và 1.115 SN từ sheet TON KHO - NGOAI BOQ (file Power) vào danh sách tra cứu (tổng 641 Box)"
 }

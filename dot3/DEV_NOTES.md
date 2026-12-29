@@ -30,7 +30,9 @@ Chỉ chứa dữ liệu **Đợt 3 · LOT 5 (15DEC) · Hồ Chí Minh** (tách 
   - IP (`IP`): `R6_234` → `R6_243`
 
 ### Thống kê Box
-- Tổng **580 Box** (`460` box riêng 1 site + `120` box gộp nhiều site).
+- Tổng **641 Box** (`517` Power + `124` IP = `63` theo site + `61` từ sheet `VAT TU CHUNG`).
+- Trong đó: `460` box riêng 1 site, `120` box gộp nhiều site, `61` box vật tư chung (file IP, nhãn `VT CHUNG-DOT3`).
+- `1,115 SN` tồn kho ngoài BoQ (file Power) nằm trong 482 box sẵn có (0 box mới) và cũng đã được nạp vào đúng box tương ứng để tra cứu SN không sót.
 - Không có box nào trộn chung cả `POWER` và `IP`.
 
 ## 3. Quy tắc giao diện & tính năng (bám theo `bbnt-dot2-cloud.html`)
@@ -80,3 +82,4 @@ Chỉ chứa dữ liệu **Đợt 3 · LOT 5 (15DEC) · Hồ Chí Minh** (tách 
 - `v2026.12.29-03`: Chuẩn hóa khung quét barcode + Torch/Zoom + Native BarcodeDetector; tìm kiếm đa từ khóa không dấu; modal responsive không kéo ngang (card mobile / table-fixed desktop); auto-check version mới; thêm `DEV_NOTES.md`.
 - `v2026.12.29-04`: Box có nhiều site chung hiện nhãn phụ danh sách site chung ngay ngoài card chính (tự gộp dải liên tiếp như `HCM-L4-001 → HCM-L4-134`, có nút Xem hết nếu > 6 nhóm/site).
 - `v2026.12.29-05`: Quét barcode toàn khung (bỏ crop `qrbox` cứng) + camera ưu tiên HD 1280×720 để nhận mã nghiêng/xéo/nhỏ nhanh & chính xác hơn; tối ưu check version mới (kiểm tra mỗi 30s, `focus`/`pageshow`/`visibilitychange`, no-cache header, bấm trực tiếp vào badge version để kiểm tra tay).
+- `v2026.12.29-06`: Nạp bổ sung đủ **61 box** còn thiếu từ sheet `VAT TU CHUNG` (file IP, nhãn `VT CHUNG-DOT3`) và **1,115 SN** từ `TON KHO - NGOAI BOQ` (file Power) vào đúng box → tổng **641 Box** không sót dữ liệu từ cả 2 file.
