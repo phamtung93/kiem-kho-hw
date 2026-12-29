@@ -94,7 +94,10 @@
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
           <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">TRA CỨU BOX ĐỢT 3</h1>
-          <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0">v2026.12.29-04</span>
+          <button type="button" onclick="checkForUpdate(true)" id="appVersionBadge" class="relative inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0" title="Bấm để kiểm tra bản mới">
+            v2026.12.29-05
+            <span id="updateDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-slate-900 animate-pulse"></span>
+          </button>
         </div>
 
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -127,17 +130,17 @@
     </header>
 
     <!-- Banner thông báo có phiên bản code mới -->
-    <div id="updateBanner" class="hidden bg-amber-50 border-b border-amber-300 text-amber-950 px-3 py-1.5 shadow-sm">
-      <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 text-[11px]">
-        <div class="flex items-center gap-1.5 min-w-0">
-          <i class="fa-solid fa-circle-arrow-up text-amber-600 shrink-0"></i>
-          <span id="updateBannerText" class="font-semibold truncate">Đã có phiên bản mới! Tải lại để cập nhật.</span>
+    <div id="updateBanner" class="hidden bg-amber-400 border-b border-amber-500 text-slate-950 px-3 py-2 shadow-md">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <i class="fa-solid fa-circle-arrow-up text-slate-900 shrink-0"></i>
+          <span id="updateBannerText" class="font-bold truncate">Đã có phiên bản mới! Bấm tải lại để cập nhật.</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" onclick="reloadLatest()" class="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px]">
-            Tải lại
+          <button type="button" onclick="reloadLatest()" class="px-3 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white font-bold text-[11px] shadow-sm">
+            Tải lại ngay
           </button>
-          <button type="button" onclick="dismissUpdateBanner()" class="w-6 h-6 rounded-md hover:bg-amber-200/70 text-amber-800 flex items-center justify-center" title="Ẩn">
+          <button type="button" onclick="dismissUpdateBanner()" class="w-6 h-6 rounded-md hover:bg-amber-300 text-slate-900 flex items-center justify-center" title="Ẩn">
             <i class="fa-solid fa-xmark text-xs"></i>
           </button>
         </div>
@@ -347,24 +350,24 @@
       <div id="scannerViewport" class="relative bg-black w-full aspect-[4/3] sm:aspect-video overflow-hidden">
         <div id="reader" class="w-full h-full"></div>
 
-        <!-- Khung ngắm duy nhất, kích thước được sync trực tiếp từ qrbox(w, h) -->
-        <div id="scanReticle" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[82%] max-w-[300px] h-[110px] border-2 border-indigo-400/85 rounded-xl pointer-events-none flex flex-col justify-between p-1.5 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]">
+        <!-- Khung ngắm tham khảo (KHÔNG cắt vùng quét — quét toàn khung để nhận mã nghiêng/xéo/nhỏ) -->
+        <div id="scanReticle" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[86%] max-w-[330px] h-[54%] max-h-[190px] border border-dashed border-amber-300/75 rounded-2xl pointer-events-none flex flex-col justify-between p-2">
           <div class="flex justify-between">
-            <span class="w-4 h-4 border-t-[3px] border-l-[3px] border-amber-300 rounded-tl-sm"></span>
-            <span class="w-4 h-4 border-t-[3px] border-r-[3px] border-amber-300 rounded-tr-sm"></span>
+            <span class="w-5 h-5 border-t-[3px] border-l-[3px] border-amber-300 rounded-tl-md"></span>
+            <span class="w-5 h-5 border-t-[3px] border-r-[3px] border-amber-300 rounded-tr-md"></span>
           </div>
           <div class="laser-line"></div>
           <div class="flex justify-between">
-            <span class="w-4 h-4 border-b-[3px] border-l-[3px] border-amber-300 rounded-bl-sm"></span>
-            <span class="w-4 h-4 border-b-[3px] border-r-[3px] border-amber-300 rounded-br-sm"></span>
+            <span class="w-5 h-5 border-b-[3px] border-l-[3px] border-amber-300 rounded-bl-md"></span>
+            <span class="w-5 h-5 border-b-[3px] border-r-[3px] border-amber-300 rounded-br-md"></span>
           </div>
         </div>
 
         <div class="absolute top-2.5 inset-x-2.5 flex justify-between items-center pointer-events-none">
           <span id="barcodeEngineBadge" class="bg-indigo-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-            <i class="fa-solid fa-bolt text-amber-300 mr-0.5"></i>Auto
+            <i class="fa-solid fa-bolt text-amber-300 mr-0.5"></i>Toàn khung
           </span>
-          <span class="bg-black/60 text-slate-200 text-[10px] px-2 py-0.5 rounded-full">Cách tem 20–45cm</span>
+          <span class="bg-black/60 text-slate-200 text-[10px] px-2 py-0.5 rounded-full">Nghiêng / nhỏ vẫn nhận</span>
         </div>
 
         <div class="absolute bottom-2 inset-x-2.5 bg-slate-900/90 border border-slate-700 px-2.5 py-1.5 rounded-lg text-center text-[11px] text-white" id="scannerStatus">
@@ -392,10 +395,10 @@
     </div>
   </div>
 
-  <script src="data/dot3-data.js?v=2026.12.29-04"></script>
+  <script src="data/dot3-data.js?v=2026.12.29-05"></script>
   <script>
   (() => {
-    const APP_VERSION = '2026.12.29-04';
+    const APP_VERSION = '2026.12.29-05';
     const DATA = window.DOT3_DATA;
     if (!DATA) {
       document.getElementById('boxListContainer').innerHTML =
@@ -597,35 +600,42 @@
       window._toastTimer = setTimeout(() => toast.classList.add('-translate-y-24', 'opacity-0'), 1900);
     };
 
-    // Version Check
+    // Version Check (no-cache headers + random bust + focus/pageshow/visibilitychange + clickable badge)
     window.checkForUpdate = async (manual = false) => {
       try {
-        const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+        const bust = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const res = await fetch(`version.json?t=${bust}`, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' },
+        });
         if (!res.ok) return;
         const info = await res.json();
         const remoteVer = String(info.version || '').trim();
         if (!remoteVer) return;
         if (remoteVer !== APP_VERSION) {
           latestVersionFound = remoteVer;
+          document.getElementById('updateDot').classList.remove('hidden');
           if (!manual && dismissedVersion === remoteVer) return;
-          document.getElementById('updateBannerText').textContent = `Đã có bản mới (v${remoteVer}) — Bấm tải lại để cập nhật!`;
+          document.getElementById('updateBannerText').textContent = `Đã có bản mới v${remoteVer} (đang chạy v${APP_VERSION})`;
           document.getElementById('updateBanner').classList.remove('hidden');
-        } else if (manual) {
-          copyText(`v${APP_VERSION}`, 'Đang dùng bản mới nhất');
+        } else {
+          document.getElementById('updateDot').classList.add('hidden');
+          if (manual) copyText(`v${APP_VERSION}`, 'Đang dùng bản mới nhất');
         }
       } catch {}
     };
     window.reloadLatest = () => {
-      const url = new URL(window.location.href);
-      url.searchParams.set('v', Date.now().toString());
-      window.location.replace(url.toString());
+      const cleanUrl = window.location.origin + window.location.pathname;
+      window.location.href = `${cleanUrl}?v=${Date.now()}`;
     };
     window.dismissUpdateBanner = () => {
       dismissedVersion = latestVersionFound;
       document.getElementById('updateBanner').classList.add('hidden');
     };
-    setTimeout(() => checkForUpdate(false), 1500);
-    setInterval(() => checkForUpdate(false), 60000);
+    setTimeout(() => checkForUpdate(false), 500);
+    setInterval(() => checkForUpdate(false), 30000);
+    window.addEventListener('focus', () => checkForUpdate(false));
+    window.addEventListener('pageshow', () => checkForUpdate(false));
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) checkForUpdate(false);
     });
@@ -1059,11 +1069,12 @@
     };
 
     const syncReticleToQrbox = () => {
+      // Visual guide only — scanning runs across the ENTIRE camera frame so skewed/smaller codes always decode!
       const vp = document.getElementById('scannerViewport');
       const ret = document.getElementById('scanReticle');
       if (!vp || !ret) return;
-      const w = Math.min(Math.max(Math.floor(vp.clientWidth * 0.82), 210), 320);
-      const h = Math.min(Math.max(Math.floor(vp.clientHeight * 0.38), 96), 140);
+      const w = Math.min(Math.max(Math.floor(vp.clientWidth * 0.86), 240), 360);
+      const h = Math.min(Math.max(Math.floor(vp.clientHeight * 0.56), 130), 210);
       ret.style.width = `${w}px`;
       ret.style.height = `${h}px`;
     };
@@ -1180,40 +1191,55 @@
       }
 
       const ios = isIOS();
+      // Full-frame scan: NO restrictive qrbox crop -> handles tilted, skewed, off-center, and smaller barcodes!
       const cfg = {
         fps: ios ? 15 : 25,
         disableFlip: false,
         formatsToSupport: formats,
-        qrbox: (vw, vh) => ({
-          width: Math.min(Math.max(Math.floor(vw * 0.82), 210), 320),
-          height: Math.min(Math.max(Math.floor(vh * 0.38), 96), 140),
-        }),
+        videoConstraints: {
+          facingMode: 'environment',
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      };
+      const cfgFallback = {
+        fps: ios ? 15 : 25,
+        disableFlip: false,
+        formatsToSupport: formats,
       };
 
       const onDecoded = async (decoded) => {
         if (!isScannerRunning) return;
+        const val = String(decoded || '').trim();
+        if (val.length < 3) return;
         await closeScannerModal();
-        handleScannedCode(decoded);
+        handleScannedCode(val);
       };
 
       status.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1 text-indigo-400"></i>Đang mở camera...';
       try {
         const camId = await pickBestRearCameraId();
-        await html5Qr.start(camId || { facingMode: 'environment' }, cfg, onDecoded, () => {});
+        const src = camId || { facingMode: 'environment' };
+        await html5Qr.start(
+          src,
+          camId ? { ...cfg, videoConstraints: { deviceId: { exact: camId }, width: { ideal: 1280 }, height: { ideal: 720 } } } : cfg,
+          onDecoded,
+          () => {}
+        );
         isScannerRunning = true;
         isTorchOn = false;
         syncReticleToQrbox();
         await configureCameraOptics();
         startNativeBarcodeLoop();
-        status.textContent = 'Căn mã vạch nằm gọn trong khung vàng...';
+        status.textContent = 'Quét toàn khung — nghiêng xéo hoặc nhỏ vẫn nhận nhanh';
       } catch (e) {
         try {
-          await html5Qr.start({ facingMode: 'environment' }, cfg, onDecoded, () => {});
+          await html5Qr.start({ facingMode: 'environment' }, cfgFallback, onDecoded, () => {});
           isScannerRunning = true;
           syncReticleToQrbox();
           await configureCameraOptics();
           startNativeBarcodeLoop();
-          status.textContent = 'Căn mã vạch nằm gọn trong khung vàng...';
+          status.textContent = 'Quét toàn khung — nghiêng xéo hoặc nhỏ vẫn nhận nhanh';
         } catch (e2) {
           status.textContent = 'Không mở được camera: ' + (e2.message || e.message);
         }

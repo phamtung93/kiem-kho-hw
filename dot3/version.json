@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.29-04",
-  "updatedAt": "2026-12-29T10:47:00+07:00",
-  "notes": "Hiển thị nhãn phụ danh sách các site chung (tự gộp dải liên tiếp + nút xem hết) ngay ngoài giao diện chính"
+  "version": "2026.12.29-05",
+  "updatedAt": "2026-12-29T10:53:00+07:00",
+  "notes": "Quét barcode toàn khung (bỏ crop qrbox) để nhận mã nghiêng xéo/nhỏ nhanh hơn + nâng độ phân giải camera 1280x720; tối ưu check version mới (30s, focus/pageshow, nút bấm kiểm tra trên badge)"
 }
