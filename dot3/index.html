@@ -24,22 +24,44 @@
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
     @keyframes scanLine {
-      0% { top: 5%; }
-      50% { top: 85%; }
-      100% { top: 5%; }
+      0% { top: 8%; }
+      50% { top: 88%; }
+      100% { top: 8%; }
     }
     .laser-line {
       position: absolute;
-      left: 5%;
-      width: 90%;
+      left: 4%;
+      width: 92%;
       height: 2px;
       background: #ef4444;
       box-shadow: 0 0 8px #ef4444, 0 0 16px #ef4444;
-      animation: scanLine 2s infinite linear;
+      animation: scanLine 1.9s infinite linear;
     }
-    video { object-fit: cover !important; border-radius: 0.75rem; }
-    #reader video { width: 100% !important; height: 100% !important; object-fit: cover !important; }
-    #reader__scan_region > img, #reader__shaded_region { display: none !important; }
+
+    /* Fix video & ẩn khung phụ của html5-qrcode để chỉ giữ đúng 1 khung ngắm duy nhất khớp qrbox */
+    #reader {
+      width: 100% !important;
+      height: 100% !important;
+      position: relative !important;
+      overflow: hidden !important;
+    }
+    #reader video {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+      display: block !important;
+    }
+    #reader__scan_region {
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 0 !important;
+    }
+    #reader__scan_region > img,
+    #reader__shaded_region,
+    #qr-shaded-region,
+    #reader__dashboard {
+      display: none !important;
+    }
 
     button, [role="button"] {
       touch-action: manipulation;
@@ -72,7 +94,7 @@
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
           <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">TRA CỨU BOX ĐỢT 3</h1>
-          <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0">v2026.12.29-02</span>
+          <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0">v2026.12.29-03</span>
         </div>
 
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
@@ -95,17 +117,38 @@
               <button type="button" onclick="closeMobileHeaderMenu(); resetAllFilters();" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 text-slate-700 font-medium flex items-center">
                 <i class="fa-solid fa-filter-circle-xmark w-4 mr-1.5 text-slate-500"></i>Xóa lọc
               </button>
+              <button type="button" onclick="closeMobileHeaderMenu(); checkForUpdate(true);" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 text-slate-700 font-medium flex items-center">
+                <i class="fa-solid fa-arrows-rotate w-4 mr-1.5 text-amber-600"></i>Kiểm tra bản mới
+              </button>
             </div>
           </div>
         </div>
       </div>
     </header>
+
+    <!-- Banner thông báo có phiên bản code mới -->
+    <div id="updateBanner" class="hidden bg-amber-50 border-b border-amber-300 text-amber-950 px-3 py-1.5 shadow-sm">
+      <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 text-[11px]">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <i class="fa-solid fa-circle-arrow-up text-amber-600 shrink-0"></i>
+          <span id="updateBannerText" class="font-semibold truncate">Đã có phiên bản mới! Tải lại để cập nhật.</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="reloadLatest()" class="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px]">
+            Tải lại
+          </button>
+          <button type="button" onclick="dismissUpdateBanner()" class="w-6 h-6 rounded-md hover:bg-amber-200/70 text-amber-800 flex items-center justify-center" title="Ẩn">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Notification Toast -->
   <div id="toast" class="fixed top-14 right-3 left-3 sm:left-auto sm:w-80 z-[120] transform transition-all duration-200 -translate-y-24 opacity-0 pointer-events-none no-print">
     <div class="bg-slate-900 text-white px-3.5 py-2.5 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-2.5 text-xs">
-      <i class="fa-solid fa-circle-check text-emerald-400 text-sm shrink-0"></i>
+      <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-sm shrink-0"></i>
       <span id="toastText" class="truncate font-medium">Đã copy</span>
     </div>
   </div>
@@ -114,14 +157,13 @@
   <main class="max-w-7xl mx-auto px-2.5 py-2.5 sm:px-5 flex-1 w-full no-print space-y-2.5">
     <div id="stickySentinel" class="h-px w-full -mb-2.5 pointer-events-none"></div>
 
-    <!-- Thanh Quét Live + Tìm kiếm + Lọc Site/Lô dính dưới Header giống Đợt 2 -->
+    <!-- Thanh Quét Live + Tìm kiếm linh động + Lọc Site -->
     <div id="stickyControlBar" class="sticky top-[46px] z-20 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200">
-      <!-- Phần 1: Ô tìm kiếm + Nút Quét Live -->
       <div class="p-2.5 flex gap-2">
         <div class="relative flex-1">
           <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-          <input type="text" id="searchInput" oninput="debouncedRender(120)"
-                 placeholder="Quét / nhập Box Name, Site (L4/R6), Tên, Model, S/N, Container No..."
+          <input type="text" id="searchInput" oninput="debouncedRender(100)"
+                 placeholder="Tìm nhiều từ khóa: Box, Site, Model, S/N, Container, Tên..."
                  class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white rounded-lg text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:text-xs focus:outline-none transition">
           <button onclick="clearSearch()" id="btnClearSearch" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 bg-slate-200 hover:bg-slate-300 text-slate-600 rounded-full flex items-center justify-center">
             <i class="fa-solid fa-xmark text-xs"></i>
@@ -129,14 +171,13 @@
         </div>
 
         <button type="button" onclick="openScannerModal()"
-                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm shrink-0"
+                class="px-3.5 sm:px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm shrink-0"
                 title="Bật camera Quét Live">
           <i class="fa-solid fa-barcode"></i>
           <span>Quét Live</span>
         </button>
       </div>
 
-      <!-- Phần 2: Lọc theo Site / Lô -->
       <div class="px-2.5 py-1.5 flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-slate-50/70 rounded-b-xl">
         <div class="relative flex-1 min-w-[160px]" id="siteDropdownWrap">
           <input type="hidden" id="siteFilter" value="ALL">
@@ -167,11 +208,11 @@
       </div>
     </div>
 
-    <!-- Thanh tóm tắt & lọc lô gọn giống Đợt 2 -->
+    <!-- Tóm tắt & lọc lô gọn -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 text-xs">
         <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-center">
-          <span class="text-[10px] text-slate-500 font-medium mr-1">Tổng Box</span>
+          <span class="text-[10px] text-slate-500 font-medium mr-1">Box</span>
           <span class="text-sm font-black font-mono text-slate-800" id="statTotalBox">0</span>
         </div>
         <div class="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 text-center">
@@ -197,7 +238,7 @@
       </div>
     </div>
 
-    <!-- Box List Cards (Exact Dot 2 Box-First Display) -->
+    <!-- Box List Cards -->
     <div class="space-y-2" id="boxListContainer">
       <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500 text-sm">
         <i class="fa-solid fa-spinner fa-spin text-blue-600 text-xl mb-2"></i>
@@ -212,45 +253,61 @@
     </div>
   </main>
 
-  <!-- BOX DETAIL MODAL (Bảng dễ nhìn: Tên, Model, Số lượng, S/N, Container No) -->
-  <div id="detailModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[80] flex items-center justify-center p-2 sm:p-4 no-print" onclick="if(event.target===this) closeDetailModal()">
-    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+  <!-- BOX DETAIL MODAL: Không kéo ngang (Card trên mobile, table-fixed trên desktop) -->
+  <div id="detailModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center sm:p-4 no-print" onclick="if(event.target===this) closeDetailModal()">
+    <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] sm:max-h-[88vh] flex flex-col overflow-hidden">
       <!-- Modal Header -->
-      <div class="px-4 py-3 bg-slate-900 text-white flex items-start sm:items-center justify-between gap-2">
+      <div class="px-3.5 py-2.5 sm:px-4 sm:py-3 bg-slate-900 text-white flex items-start sm:items-center justify-between gap-2 shrink-0">
         <div class="min-w-0 space-y-1">
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span id="modalBoxName" class="font-mono font-black text-base sm:text-lg text-white"></span>
             <button type="button" onclick="copyText(currentModalBox ? currentModalBox.box : '', 'Box Name')" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] font-semibold text-slate-200">
               <i class="fa-regular fa-copy mr-1"></i>Copy
             </button>
             <span id="modalLotBadge"></span>
-            <span id="modalLabelBadge" class="bg-amber-300 text-amber-950 font-mono font-bold px-2 py-0.5 rounded text-xs"></span>
+            <span id="modalLabelBadge" class="bg-amber-300 text-amber-950 font-mono font-bold px-2 py-0.5 rounded text-[11px] sm:text-xs"></span>
           </div>
-          <div id="modalSiteSubtitle" class="text-[11px] text-slate-300"></div>
+          <div id="modalSiteSubtitle" class="text-[11px] text-slate-300 truncate"></div>
         </div>
         <button type="button" onclick="closeDetailModal()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center shrink-0">
           <i class="fa-solid fa-xmark text-lg"></i>
         </button>
       </div>
 
-      <!-- Optional site filter inside modal (only shown for multi-site boxes) -->
-      <div id="modalSiteFilterWrap" class="hidden px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-2 flex-wrap text-xs">
-        <span class="font-semibold text-slate-600">Lọc Site trong Box:</span>
-        <select id="modalSiteSelect" onchange="renderModalTable()" class="px-2 py-1 bg-white border border-slate-300 rounded-md text-xs font-mono text-slate-800 focus:outline-none focus:border-blue-500"></select>
+      <!-- Modal Controls (chỉ hiện khi box nhiều site hoặc đang có từ khóa tìm kiếm) -->
+      <div id="modalControlsBar" class="hidden px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-2 text-xs shrink-0">
+        <div id="modalSiteFilterWrap" class="hidden flex items-center gap-1.5">
+          <span class="font-semibold text-slate-600 text-[11px]">Site:</span>
+          <select id="modalSiteSelect" onchange="renderModalItems()" class="px-2 py-1 bg-white border border-slate-300 rounded-md text-[11px] font-mono text-slate-800 focus:outline-none focus:border-blue-500"></select>
+        </div>
+        <button id="modalMatchOnlyBtn" type="button" onclick="toggleModalMatchOnly()" class="hidden px-2.5 py-1 rounded-md border text-[11px] font-bold">
+          Chỉ hiện dòng khớp
+        </button>
         <span id="modalRowCount" class="text-[11px] font-mono text-slate-500 ml-auto"></span>
       </div>
 
-      <!-- Table Body -->
-      <div class="flex-1 overflow-auto p-3 sm:p-4">
-        <div class="overflow-x-auto border border-slate-200 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead class="bg-slate-100 text-slate-700 uppercase text-[11px] sticky top-0">
+      <!-- Body: Zero horizontal scroll on BOTH mobile & desktop -->
+      <div class="flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-3.5">
+        <!-- Mobile Card List (<640px) -->
+        <div id="modalCardsMobile" class="sm:hidden space-y-2"></div>
+
+        <!-- Desktop Fixed Table (>=640px) -->
+        <div class="hidden sm:block border border-slate-200 rounded-xl overflow-hidden">
+          <table class="w-full table-fixed text-left border-collapse text-xs">
+            <colgroup>
+              <col style="width: 34%;">
+              <col style="width: 17%;">
+              <col style="width: 8%;">
+              <col style="width: 27%;">
+              <col style="width: 14%;">
+            </colgroup>
+            <thead class="bg-slate-100 text-slate-700 uppercase text-[10px]">
               <tr>
-                <th class="px-3 py-2.5 border-b border-slate-200 min-w-[220px]">Tên</th>
-                <th class="px-3 py-2.5 border-b border-slate-200 whitespace-nowrap">Model</th>
-                <th class="px-3 py-2.5 border-b border-slate-200 text-center whitespace-nowrap">Số lượng</th>
-                <th class="px-3 py-2.5 border-b border-slate-200 min-w-[180px]">S/N</th>
-                <th class="px-3 py-2.5 border-b border-slate-200 whitespace-nowrap">Container No</th>
+                <th class="px-3 py-2 border-b border-slate-200">Tên</th>
+                <th class="px-2.5 py-2 border-b border-slate-200">Model</th>
+                <th class="px-2 py-2 border-b border-slate-200 text-center">SL</th>
+                <th class="px-2.5 py-2 border-b border-slate-200">S/N</th>
+                <th class="px-2.5 py-2 border-b border-slate-200">Container No</th>
               </tr>
             </thead>
             <tbody id="modalTableBody" class="divide-y divide-slate-100"></tbody>
@@ -258,8 +315,9 @@
         </div>
       </div>
 
-      <!-- Modal Footer -->
-      <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+      <!-- Footer -->
+      <div class="px-3.5 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <span class="text-[10px] text-slate-500"><i class="fa-regular fa-hand-pointer mr-1"></i>Chạm vào S/N để copy nhanh</span>
         <button type="button" onclick="closeDetailModal()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-bold">
           Đóng
         </button>
@@ -267,8 +325,8 @@
     </div>
   </div>
 
-  <!-- CAMERA SCANNER MODAL -->
-  <div id="scannerModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[90] flex items-center justify-center p-3 hidden no-print">
+  <!-- CAMERA SCANNER MODAL (1 khung ngắm duy nhất khớp 100% với vùng quét qrbox) -->
+  <div id="scannerModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[90] flex items-center justify-center p-3 hidden no-print">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
       <div class="p-3 bg-slate-800 text-white flex items-center justify-between border-b border-slate-700">
         <div class="flex items-center gap-2">
@@ -277,33 +335,67 @@
           </span>
           <div>
             <h3 class="font-bold text-sm">Quét Live Camera (Barcode / QR)</h3>
-            <p class="text-[11px] text-slate-300">Đưa camera về phía mã BOX NAME hoặc S/N</p>
+            <p class="text-[11px] text-slate-300">Đưa mã BOX NAME hoặc S/N vào đúng khung vàng</p>
           </div>
         </div>
         <button onclick="closeScannerModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg">
           <i class="fa-solid fa-xmark text-lg"></i>
         </button>
       </div>
-      <div class="relative bg-black min-h-[260px] max-h-[50vh] overflow-hidden">
+
+      <!-- Viewport cố định tỷ lệ 16:9 / 4:3 để video & reticle khớp tuyệt đối -->
+      <div id="scannerViewport" class="relative bg-black w-full aspect-[4/3] sm:aspect-video overflow-hidden">
         <div id="reader" class="w-full h-full"></div>
-        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[72%] max-w-[260px] h-24 border-2 border-indigo-400/80 rounded-xl pointer-events-none">
+
+        <!-- Khung ngắm duy nhất, kích thước được sync trực tiếp từ qrbox(w, h) -->
+        <div id="scanReticle" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[82%] max-w-[300px] h-[110px] border-2 border-indigo-400/85 rounded-xl pointer-events-none flex flex-col justify-between p-1.5 shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]">
+          <div class="flex justify-between">
+            <span class="w-4 h-4 border-t-[3px] border-l-[3px] border-amber-300 rounded-tl-sm"></span>
+            <span class="w-4 h-4 border-t-[3px] border-r-[3px] border-amber-300 rounded-tr-sm"></span>
+          </div>
           <div class="laser-line"></div>
+          <div class="flex justify-between">
+            <span class="w-4 h-4 border-b-[3px] border-l-[3px] border-amber-300 rounded-bl-sm"></span>
+            <span class="w-4 h-4 border-b-[3px] border-r-[3px] border-amber-300 rounded-br-sm"></span>
+          </div>
         </div>
-        <div class="absolute bottom-2 inset-x-3 bg-slate-900/95 border border-slate-700 p-2 rounded-xl text-center text-xs text-white" id="scannerStatus">
+
+        <div class="absolute top-2.5 inset-x-2.5 flex justify-between items-center pointer-events-none">
+          <span id="barcodeEngineBadge" class="bg-indigo-600/90 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+            <i class="fa-solid fa-bolt text-amber-300 mr-0.5"></i>Auto
+          </span>
+          <span class="bg-black/60 text-slate-200 text-[10px] px-2 py-0.5 rounded-full">Cách tem 20–45cm</span>
+        </div>
+
+        <div class="absolute bottom-2 inset-x-2.5 bg-slate-900/90 border border-slate-700 px-2.5 py-1.5 rounded-lg text-center text-[11px] text-white" id="scannerStatus">
           Đang khởi động camera...
         </div>
       </div>
-      <div class="p-3 bg-slate-800 border-t border-slate-700 flex justify-end">
-        <button onclick="closeScannerModal()" class="px-4 py-2 bg-slate-700 hover:bg-rose-700 text-white rounded-xl text-xs font-bold">
+
+      <!-- Controls: Torch + Zoom + Đóng -->
+      <div class="p-3 bg-slate-800 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <button id="btnTorch" onclick="toggleTorch()" type="button" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-amber-300 rounded-lg font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-lightbulb"></i>
+            <span id="torchLabel">Flash</span>
+          </button>
+          <div id="zoomControls" class="hidden items-center bg-slate-700 rounded-lg p-0.5 border border-slate-600">
+            <button type="button" data-zoom="1" onclick="setScannerZoom(1)" class="zoom-btn px-2 py-1 rounded font-bold bg-indigo-600 text-white">1x</button>
+            <button type="button" data-zoom="1.8" onclick="setScannerZoom(1.8)" class="zoom-btn px-2 py-1 rounded font-bold text-slate-200 hover:bg-slate-600">1.8x</button>
+            <button type="button" data-zoom="2.5" onclick="setScannerZoom(2.5)" class="zoom-btn px-2 py-1 rounded font-bold text-slate-200 hover:bg-slate-600">2.5x</button>
+          </div>
+        </div>
+        <button onclick="closeScannerModal()" class="px-4 py-1.5 bg-slate-700 hover:bg-rose-700 text-white rounded-lg font-bold">
           Đóng
         </button>
       </div>
     </div>
   </div>
 
-  <script src="data/dot3-data.js?v=2026.12.29-02"></script>
+  <script src="data/dot3-data.js?v=2026.12.29-03"></script>
   <script>
   (() => {
+    const APP_VERSION = '2026.12.29-03';
     const DATA = window.DOT3_DATA;
     if (!DATA) {
       document.getElementById('boxListContainer').innerHTML =
@@ -311,7 +403,16 @@
       return;
     }
 
-    // Build Box-first index from powerSites & ipSites
+    // Normalize helper: lowercase + strip Vietnamese accents for flexible search
+    const norm = (str) => String(str == null ? '' : str)
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd');
+
+    const tokenize = (q) => norm(q).trim().split(/\s+/).filter(Boolean);
+
+    // Build Box-first index
     const boxMap = new Map();
     const ingestLot = (sitesObj, lot) => {
       for (const [site, info] of Object.entries(sitesObj || {})) {
@@ -320,21 +421,14 @@
           const bx = it.box;
           let b = boxMap.get(bx);
           if (!b) {
-            b = {
-              box: bx,
-              lot,
-              sites: new Set(),
-              containers: new Set(),
-              items: [],
-              snCount: 0,
-            };
+            b = { box: bx, lot, sites: new Set(), containers: new Set(), items: [], snCount: 0 };
             boxMap.set(bx, b);
           }
           b.sites.add(site);
           if (it.container) b.containers.add(it.container);
           const sns = it.sns || [];
           b.snCount += sns.length;
-          b.items.push({
+          const itemObj = {
             site,
             name: it.desc || it.model || '',
             model: it.model || '',
@@ -342,14 +436,17 @@
             unit: it.unit || '',
             sns,
             container: it.container || '',
-          });
+          };
+          itemObj.blob = norm([
+            bx, lot, site, `${site}-dot3`, itemObj.name, itemObj.model, itemObj.container, ...sns
+          ].join(' '));
+          b.items.push(itemObj);
         }
       }
     };
     ingestLot(DATA.powerSites, 'POWER');
     ingestLot(DATA.ipSites, 'IP');
 
-    // Finalize boxes array with SITE-DOT3 label
     const ALL_BOXES = Array.from(boxMap.values()).map(b => {
       const sites = Array.from(b.sites).sort();
       const containers = Array.from(b.containers).sort();
@@ -358,36 +455,42 @@
         ? (sites.length === 2 ? `${sites[0]}, ${sites[1]}-DOT3` : `CHUNG (${sites.length} SITE)-DOT3`)
         : `${sites[0]}-DOT3`;
 
-      const searchParts = [b.box, b.lot, labelCode, ...sites, ...containers];
+      const boxNorm = norm(b.box);
+      const sitesNorm = sites.map(norm);
+      const snsNorm = new Set();
+      const parts = [b.box, b.lot, labelCode, ...sites, ...containers];
       for (const it of b.items) {
-        if (it.name) searchParts.push(it.name);
-        if (it.model) searchParts.push(it.model);
-        if (it.sns.length) searchParts.push(...it.sns);
+        if (it.name) parts.push(it.name);
+        if (it.model) parts.push(it.model);
+        for (const sn of it.sns) {
+          parts.push(sn);
+          snsNorm.add(norm(sn));
+        }
       }
       return {
         box: b.box,
+        boxNorm,
         lot: b.lot,
         sites,
+        sitesNorm,
+        snsNorm,
         isShared,
         labelCode,
         containers,
         items: b.items,
         snCount: b.snCount,
-        searchBlob: searchParts.join(' ').toLowerCase(),
+        searchBlob: norm(parts.join(' ')),
       };
     }).sort((a, b) => a.box.localeCompare(b.box));
 
-    // Unique sites list for dropdown
     const ALL_SITES = DATA.sitesMeta.map(s => ({ site: s.site, level: s.level, hasPower: s.hasPower, hasIP: s.hasIP }));
 
     // Stats
-    const powerCount = ALL_BOXES.filter(b => b.lot === 'POWER').length;
-    const ipCount = ALL_BOXES.filter(b => b.lot === 'IP').length;
     document.getElementById('statTotalBox').textContent = ALL_BOXES.length;
     document.getElementById('statTotalSite').textContent = ALL_SITES.length;
     document.getElementById('cntAll').textContent = ALL_BOXES.length;
-    document.getElementById('cntPower').textContent = powerCount;
-    document.getElementById('cntIP').textContent = ipCount;
+    document.getElementById('cntPower').textContent = ALL_BOXES.filter(b => b.lot === 'POWER').length;
+    document.getElementById('cntIP').textContent = ALL_BOXES.filter(b => b.lot === 'IP').length;
 
     // State
     let activeLot = 'ALL';
@@ -396,39 +499,112 @@
     let lastFiltered = [];
     let debounceTimer = null;
     let currentModalBox = null;
+    let modalMatchOnly = false;
+
+    // Scanner state
     let html5Qr = null;
+    let isScannerRunning = false;
+    let isTorchOn = false;
+    let activeZoomRange = null;
+    let nativeBarcodeDetector = null;
+    let nativeScanInterval = null;
+    let isNativeDetecting = false;
+    let barcodeBuffer = '';
+    let lastKeyTime = 0;
+
+    // Version check state
+    let dismissedVersion = '';
+    let latestVersionFound = '';
 
     const esc = (s) => String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-    const hi = (text, q) => {
-      const safe = esc(text);
-      if (!q || q.length < 2) return safe;
-      const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-      return safe.replace(re, '<mark>$1</mark>');
+    const hiTokens = (text, tokens) => {
+      let safe = esc(text);
+      if (!tokens || !tokens.length) return safe;
+      const valid = tokens.filter(t => t.length >= 2);
+      if (!valid.length) return safe;
+      try {
+        const pat = valid.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+        const re = new RegExp(`(${pat})`, 'gi');
+        return safe.replace(re, '<mark>$1</mark>');
+      } catch {
+        return safe;
+      }
     };
 
-    window.copyText = (txt, label = 'Đã copy') => {
+    const playBeep = (ok = true) => {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = ok ? 'sine' : 'sawtooth';
+        osc.frequency.value = ok ? 1050 : 260;
+        gain.gain.value = 0.08;
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, ok ? 90 : 180);
+      } catch {}
+    };
+
+    window.copyText = (txt, label = 'Đã copy', ok = true) => {
       if (!txt) return;
-      navigator.clipboard?.writeText(txt).catch(() => {
-        const ta = document.createElement('textarea');
-        ta.value = txt; document.body.appendChild(ta); ta.select();
-        try { document.execCommand('copy'); } catch {}
-        document.body.removeChild(ta);
-      });
+      if (label === 'Đã copy' || label === 'S/N' || label === 'Box Name' || label === 'Đã quét') {
+        navigator.clipboard?.writeText(txt).catch(() => {
+          const ta = document.createElement('textarea');
+          ta.value = txt; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); } catch {}
+          document.body.removeChild(ta);
+        });
+      }
       const toast = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      icon.className = ok ? 'fa-solid fa-circle-check text-emerald-400 text-sm shrink-0' : 'fa-solid fa-circle-exclamation text-amber-400 text-sm shrink-0';
       document.getElementById('toastText').textContent = `${label}: ${txt}`;
       toast.classList.remove('-translate-y-24', 'opacity-0');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add('-translate-y-24', 'opacity-0'), 1800);
+      window._toastTimer = setTimeout(() => toast.classList.add('-translate-y-24', 'opacity-0'), 1900);
     };
+
+    // Version Check
+    window.checkForUpdate = async (manual = false) => {
+      try {
+        const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const info = await res.json();
+        const remoteVer = String(info.version || '').trim();
+        if (!remoteVer) return;
+        if (remoteVer !== APP_VERSION) {
+          latestVersionFound = remoteVer;
+          if (!manual && dismissedVersion === remoteVer) return;
+          document.getElementById('updateBannerText').textContent = `Đã có bản mới (v${remoteVer}) — Bấm tải lại để cập nhật!`;
+          document.getElementById('updateBanner').classList.remove('hidden');
+        } else if (manual) {
+          copyText(`v${APP_VERSION}`, 'Đang dùng bản mới nhất');
+        }
+      } catch {}
+    };
+    window.reloadLatest = () => {
+      const url = new URL(window.location.href);
+      url.searchParams.set('v', Date.now().toString());
+      window.location.replace(url.toString());
+    };
+    window.dismissUpdateBanner = () => {
+      dismissedVersion = latestVersionFound;
+      document.getElementById('updateBanner').classList.add('hidden');
+    };
+    setTimeout(() => checkForUpdate(false), 1500);
+    setInterval(() => checkForUpdate(false), 60000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkForUpdate(false);
+    });
 
     // Site Dropdown
     window.renderSiteMenu = (filterQ = '') => {
-      const q = (filterQ || '').trim().toLowerCase();
-      const l4 = ALL_SITES.filter(s => s.level === 'R7' && (!q || s.site.toLowerCase().includes(q)));
-      const r6p = ALL_SITES.filter(s => s.level === 'R6' && s.hasPower && (!q || s.site.toLowerCase().includes(q)));
-      const r6i = ALL_SITES.filter(s => s.level === 'R6' && s.hasIP && (!q || s.site.toLowerCase().includes(q)));
+      const q = norm(filterQ).trim();
+      const l4 = ALL_SITES.filter(s => s.level === 'R7' && (!q || norm(s.site).includes(q)));
+      const r6p = ALL_SITES.filter(s => s.level === 'R6' && s.hasPower && (!q || norm(s.site).includes(q)));
+      const r6i = ALL_SITES.filter(s => s.level === 'R6' && s.hasIP && (!q || norm(s.site).includes(q)));
 
       const opt = (val, label) => `
         <button type="button" onclick="selectSite('${esc(val)}')"
@@ -500,7 +676,7 @@
       renderBoxes();
     };
 
-    window.debouncedRender = (ms = 120) => {
+    window.debouncedRender = (ms = 100) => {
       const val = document.getElementById('searchInput').value;
       document.getElementById('btnClearSearch').classList.toggle('hidden', !val);
       clearTimeout(debounceTimer);
@@ -523,20 +699,44 @@
     };
     window.loadMore = () => { visibleLimit += 50; renderBoxes(); };
 
-    // Main Render (Box-First Cards matching Dot 2)
+    // Smart relevance scoring for flexible multi-token search
+    const scoreBox = (b, qNorm, tokens) => {
+      if (!tokens.length) return 0;
+      if (b.boxNorm === qNorm) return 100;
+      if (b.boxNorm.startsWith(qNorm)) return 80;
+      if (b.snsNorm.has(qNorm)) return 75;
+      if (b.sitesNorm.includes(qNorm)) return 70;
+      if (b.boxNorm.includes(qNorm)) return 55;
+      return 10;
+    };
+
     const renderBoxes = () => {
-      const q = document.getElementById('searchInput').value.trim();
-      const qLow = q.toLowerCase();
+      const rawQ = document.getElementById('searchInput').value.trim();
+      const qNorm = norm(rawQ);
+      const tokens = tokenize(rawQ);
       const container = document.getElementById('boxListContainer');
-      const filtered = ALL_BOXES.filter(b => {
+
+      let filtered = ALL_BOXES.filter(b => {
         if (activeLot !== 'ALL' && b.lot !== activeLot) return false;
         if (activeSite !== 'ALL' && !b.sites.includes(activeSite)) return false;
-        if (qLow && !b.searchBlob.includes(qLow)) return false;
+        if (tokens.length) {
+          for (const t of tokens) {
+            if (!b.searchBlob.includes(t)) return false;
+          }
+        }
         return true;
       });
+
+      if (tokens.length) {
+        filtered = filtered
+          .map(b => ({ b, s: scoreBox(b, qNorm, tokens) }))
+          .sort((x, y) => y.s - x.s || x.b.box.localeCompare(y.b.box))
+          .map(x => x.b);
+      }
+
       lastFiltered = filtered;
 
-      const isFiltered = !!(qLow || activeLot !== 'ALL' || activeSite !== 'ALL');
+      const isFiltered = !!(tokens.length || activeLot !== 'ALL' || activeSite !== 'ALL');
       const badge = document.getElementById('filteredCountBadge');
       badge.textContent = `${filtered.length}/${ALL_BOXES.length} box`;
       badge.className = isFiltered
@@ -547,7 +747,7 @@
         container.innerHTML = `
           <div class="bg-white p-6 rounded-xl border border-slate-200 text-center text-slate-400">
             <i class="fa-solid fa-box-open text-3xl mb-2 text-slate-300"></i>
-            <p class="font-medium text-xs sm:text-sm">Không tìm thấy Box nào phù hợp.</p>
+            <p class="font-medium text-xs sm:text-sm">Không tìm thấy Box nào khớp "${esc(rawQ)}".</p>
           </div>`;
         document.getElementById('loadMoreWrap').classList.add('hidden');
         return;
@@ -563,89 +763,152 @@
           ? '<span class="bg-amber-100 text-amber-900 border border-amber-200 text-[10px] font-bold px-1.5 py-0.5 rounded">POWER</span>'
           : '<span class="bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-bold px-1.5 py-0.5 rounded">IP</span>';
 
+        const matchHint = tokens.length ? b.items.filter(it => tokens.every(t => it.blob.includes(t))).length : 0;
+
         return `
           <div onclick="openDetailModal('${esc(b.box)}')"
                class="cursor-pointer bg-white hover:border-blue-400 hover:shadow-md px-3 py-2.5 rounded-xl border border-slate-200 shadow-sm transition flex flex-col sm:flex-row gap-2 items-start sm:items-center justify-between">
             <div class="flex-1 min-w-0 w-full space-y-1">
-              <!-- Dòng 1: Box Name + Lô + Nhãn dán SITE-DOT3 -->
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="bg-slate-800 text-white font-mono font-bold px-2 py-0.5 rounded text-xs sm:text-sm">${hi(b.box, q)}</span>
+                <span class="bg-slate-800 text-white font-mono font-bold px-2 py-0.5 rounded text-xs sm:text-sm">${hiTokens(b.box, tokens)}</span>
                 ${lotBadge}
                 <span class="bg-amber-100 text-amber-950 border border-amber-300 font-mono font-bold px-1.5 py-0.5 rounded text-[11px]" title="Nhãn dán">
-                  <i class="fa-solid fa-tag text-amber-700 mr-1 text-[10px]"></i>${hi(b.labelCode, q)}
+                  <i class="fa-solid fa-tag text-amber-700 mr-1 text-[10px]"></i>${hiTokens(b.labelCode, tokens)}
                 </span>
+                ${tokens.length && matchHint > 0 && matchHint < b.items.length
+                  ? `<span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded text-[10px] font-bold">Khớp ${matchHint}/${b.items.length}</span>` : ''}
               </div>
-              <!-- Dòng 2: Số dòng vật tư · S/N · Container -->
               <div class="text-[11px] text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span class="font-semibold text-blue-700">${b.items.length} vật tư</span>
                 <span>·</span>
                 <span class="font-mono text-slate-700">${b.snCount} S/N</span>
-                ${b.containers.length ? `<span>·</span><span class="font-mono text-slate-500">Cont: ${hi(b.containers.join(', '), q)}</span>` : ''}
+                ${b.containers.length ? `<span>·</span><span class="font-mono text-slate-500">Cont: ${hiTokens(b.containers.join(', '), tokens)}</span>` : ''}
               </div>
             </div>
             <button type="button" onclick="event.stopPropagation(); openDetailModal('${esc(b.box)}')"
                     class="self-end sm:self-center shrink-0 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm">
-              <i class="fa-solid fa-table-list"></i><span>Xem vật tư</span>
+              <i class="fa-solid fa-list"></i><span>Xem vật tư</span>
             </button>
           </div>`;
       }).join('');
     };
 
-    // Detail Modal (5 exact columns: Tên, Model, Số lượng, S/N, Container No)
+    // Modal Detail (Responsive zero-horizontal-scroll)
     window.openDetailModal = (boxName) => {
-      const b = boxMap.has(boxName) ? ALL_BOXES.find(x => x.box === boxName) : null;
+      const b = ALL_BOXES.find(x => x.box === boxName);
       if (!b) return;
       currentModalBox = b;
+      const tokens = tokenize(document.getElementById('searchInput').value);
+      const hasMatchedSubset = tokens.length > 0 && b.items.some(it => tokens.every(t => it.blob.includes(t))) && b.items.some(it => !tokens.every(t => it.blob.includes(t)));
+      modalMatchOnly = hasMatchedSubset;
+
       document.getElementById('modalBoxName').textContent = b.box;
       document.getElementById('modalLotBadge').innerHTML = b.lot === 'POWER'
         ? '<span class="bg-amber-100 text-amber-900 text-[10px] font-bold px-1.5 py-0.5 rounded">POWER</span>'
         : '<span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-1.5 py-0.5 rounded">IP</span>';
       document.getElementById('modalLabelBadge').innerHTML = `<i class="fa-solid fa-tag mr-1 text-[10px]"></i>${esc(b.labelCode)}`;
       document.getElementById('modalSiteSubtitle').textContent = b.isShared
-        ? `Gộp ${b.sites.length} site: ${b.sites.slice(0, 8).join(', ')}${b.sites.length > 8 ? '…' : ''}`
+        ? `Gộp ${b.sites.length} site: ${b.sites.slice(0, 6).join(', ')}${b.sites.length > 6 ? '…' : ''}`
         : `Site: ${b.sites[0]}`;
 
-      const wrap = document.getElementById('modalSiteFilterWrap');
+      const bar = document.getElementById('modalControlsBar');
+      const siteWrap = document.getElementById('modalSiteFilterWrap');
       const sel = document.getElementById('modalSiteSelect');
+      const matchBtn = document.getElementById('modalMatchOnlyBtn');
+
       if (b.isShared) {
-        wrap.classList.remove('hidden');
-        sel.innerHTML = `<option value="ALL">Tất cả (${b.sites.length} site)</option>` +
+        siteWrap.classList.remove('hidden');
+        sel.innerHTML = `<option value="ALL">Tất cả (${b.sites.length})</option>` +
           b.sites.map(s => `<option value="${esc(s)}" ${activeSite === s ? 'selected' : ''}>${esc(s)}</option>`).join('');
       } else {
-        wrap.classList.add('hidden');
+        siteWrap.classList.add('hidden');
         sel.innerHTML = '';
       }
+      matchBtn.classList.toggle('hidden', !hasMatchedSubset);
+      bar.classList.toggle('hidden', !b.isShared && !hasMatchedSubset);
 
-      renderModalTable();
+      renderModalItems();
       document.getElementById('detailModal').classList.remove('hidden');
     };
 
-    window.renderModalTable = () => {
+    window.toggleModalMatchOnly = () => {
+      modalMatchOnly = !modalMatchOnly;
+      renderModalItems();
+    };
+
+    window.renderModalItems = () => {
       const b = currentModalBox;
       if (!b) return;
+      const tokens = tokenize(document.getElementById('searchInput').value);
       const selSite = b.isShared ? (document.getElementById('modalSiteSelect').value || 'ALL') : 'ALL';
-      const rows = selSite === 'ALL' ? b.items : b.items.filter(it => it.site === selSite);
-      if (b.isShared) {
-        document.getElementById('modalRowCount').textContent = `${rows.length} dòng vật tư`;
+
+      const matchBtn = document.getElementById('modalMatchOnlyBtn');
+      matchBtn.textContent = modalMatchOnly ? 'Đang lọc dòng khớp · Hiện tất cả' : 'Chỉ hiện dòng khớp';
+      matchBtn.className = matchBtn.classList.contains('hidden')
+        ? 'hidden'
+        : (modalMatchOnly
+            ? 'px-2.5 py-1 rounded-md bg-emerald-600 text-white border border-emerald-700 text-[11px] font-bold'
+            : 'px-2.5 py-1 rounded-md bg-white text-slate-700 border border-slate-300 text-[11px] font-bold hover:bg-slate-100');
+
+      let rows = selSite === 'ALL' ? [...b.items] : b.items.filter(it => it.site === selSite);
+      if (tokens.length) {
+        const isMatch = (it) => tokens.every(t => it.blob.includes(t));
+        if (modalMatchOnly) {
+          rows = rows.filter(isMatch);
+        } else {
+          rows.sort((a, c) => (isMatch(c) ? 1 : 0) - (isMatch(a) ? 1 : 0));
+        }
       }
 
+      document.getElementById('modalRowCount').textContent = `${rows.length} dòng`;
+
+      // Mobile Cards (zero horizontal scroll!)
+      document.getElementById('modalCardsMobile').innerHTML = rows.map(it => {
+        const matched = tokens.length > 0 && tokens.every(t => it.blob.includes(t));
+        const snHtml = it.sns.length
+          ? `<div class="flex flex-wrap gap-1 mt-1.5">${it.sns.map(sn =>
+              `<button type="button" onclick="copyText('${esc(sn)}','S/N')" class="px-1.5 py-0.5 rounded bg-slate-100 active:bg-blue-100 text-slate-800 font-mono text-[11px] border border-slate-200 break-all text-left">${hiTokens(sn, tokens)}</button>`
+            ).join('')}</div>`
+          : '';
+        return `
+          <div class="rounded-xl border ${matched ? 'border-emerald-300 bg-emerald-50/30' : 'border-slate-200 bg-white'} p-2.5 space-y-1">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                ${b.isShared ? `<span class="inline-block mb-1 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-200 font-mono text-[10px] font-bold text-amber-900">${esc(it.site)}-DOT3</span>` : ''}
+                <div class="font-mono font-bold text-xs text-slate-900 break-words">${hiTokens(it.model || '—', tokens)}</div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 font-mono font-bold text-[11px] text-blue-800">
+                SL: ${esc(it.qty ?? '—')}${it.unit ? ` ${esc(it.unit)}` : ''}
+              </span>
+            </div>
+            <div class="text-[11px] text-slate-600 leading-snug break-words">${hiTokens(it.name, tokens)}</div>
+            ${snHtml}
+            <div class="pt-1 flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-100 mt-1">
+              <span>Container: <b class="font-mono text-slate-700">${hiTokens(it.container || '—', tokens)}</b></span>
+              ${it.sns.length ? `<span class="font-mono">${it.sns.length} S/N</span>` : '<span>Không có S/N</span>'}
+            </div>
+          </div>`;
+      }).join('');
+
+      // Desktop Fixed Table (zero horizontal scroll!)
       document.getElementById('modalTableBody').innerHTML = rows.map(it => {
+        const matched = tokens.length > 0 && tokens.every(t => it.blob.includes(t));
         const snHtml = it.sns.length
           ? `<div class="flex flex-wrap gap-1">${it.sns.map(sn =>
-              `<button type="button" onclick="copyText('${esc(sn)}','S/N')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-100 text-slate-800 hover:text-blue-800 font-mono text-[11px] border border-slate-200" title="Bấm để copy S/N">${esc(sn)}</button>`
+              `<button type="button" onclick="copyText('${esc(sn)}','S/N')" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-100 text-slate-800 hover:text-blue-800 font-mono text-[10px] border border-slate-200 break-all text-left" title="Bấm copy S/N">${hiTokens(sn, tokens)}</button>`
             ).join('')}</div>`
           : '<span class="text-slate-300">—</span>';
 
         return `
-          <tr class="hover:bg-blue-50/40 align-top">
-            <td class="px-3 py-2 text-slate-800">
+          <tr class="${matched ? 'bg-emerald-50/40' : ''} hover:bg-blue-50/40 align-top">
+            <td class="px-3 py-2 text-slate-800 break-words">
               ${b.isShared ? `<div class="inline-block mb-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 font-mono text-[10px] font-bold text-amber-900">${esc(it.site)}-DOT3</div>` : ''}
-              <div class="leading-snug">${esc(it.name)}</div>
+              <div class="leading-snug">${hiTokens(it.name, tokens)}</div>
             </td>
-            <td class="px-3 py-2 font-mono font-semibold text-slate-900 whitespace-nowrap">${esc(it.model || '—')}</td>
-            <td class="px-3 py-2 font-mono font-bold text-center text-slate-900 whitespace-nowrap">${esc(it.qty ?? '—')}${it.unit ? `<span class="text-[10px] font-normal text-slate-500 ml-0.5">${esc(it.unit)}</span>` : ''}</td>
-            <td class="px-3 py-2">${snHtml}</td>
-            <td class="px-3 py-2 font-mono text-slate-700 whitespace-nowrap">${esc(it.container || '—')}</td>
+            <td class="px-2.5 py-2 font-mono font-semibold text-slate-900 break-words">${hiTokens(it.model || '—', tokens)}</td>
+            <td class="px-2 py-2 font-mono font-bold text-center text-slate-900">${esc(it.qty ?? '—')}${it.unit ? `<div class="text-[10px] font-normal text-slate-500">${esc(it.unit)}</div>` : ''}</td>
+            <td class="px-2.5 py-2">${snHtml}</td>
+            <td class="px-2.5 py-2 font-mono text-[11px] text-slate-700 break-all">${hiTokens(it.container || '—', tokens)}</td>
           </tr>`;
       }).join('');
     };
@@ -662,7 +925,7 @@
       }
     });
 
-    // Export Excel (only the exact requested columns)
+    // Export Excel
     window.exportFilteredExcel = async () => {
       try {
         if (typeof ExcelJS === 'undefined') throw new Error('Thiếu thư viện ExcelJS');
@@ -673,16 +936,7 @@
         for (const b of lastFiltered) {
           for (const it of b.items) {
             if (activeSite !== 'ALL' && it.site !== activeSite) continue;
-            ws.addRow([
-              b.box,
-              `${it.site}-DOT3`,
-              it.site,
-              it.name,
-              it.model,
-              it.qty ?? '',
-              it.sns.join(', '),
-              it.container,
-            ]);
+            ws.addRow([b.box, `${it.site}-DOT3`, it.site, it.name, it.model, it.qty ?? '', it.sns.join(', '), it.container]);
           }
         }
         const buf = await wb.xlsx.writeBuffer();
@@ -698,47 +952,243 @@
       }
     };
 
-    // Camera Barcode / QR Scanner
+    // Hardware USB/Bluetooth Barcode Gun listener
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      if (tag === 'textarea' || (tag === 'input' && document.activeElement.id !== 'searchInput')) return;
+      const now = Date.now();
+      if (now - lastKeyTime > 120) barcodeBuffer = '';
+      lastKeyTime = now;
+      if (e.key === 'Enter' && barcodeBuffer.length >= 3) {
+        e.preventDefault();
+        const code = barcodeBuffer.trim();
+        barcodeBuffer = '';
+        handleScannedCode(code);
+      } else if (e.key.length === 1) {
+        barcodeBuffer += e.key;
+      }
+    });
+
+    const handleScannedCode = (rawCode) => {
+      const code = String(rawCode || '').trim();
+      if (!code) return;
+      document.getElementById('searchInput').value = code;
+      document.getElementById('btnClearSearch').classList.remove('hidden');
+      renderBoxes();
+
+      const cNorm = norm(code);
+      const exactBox = ALL_BOXES.find(b => b.boxNorm === cNorm);
+      const snBox = !exactBox ? ALL_BOXES.find(b => b.snsNorm.has(cNorm)) : null;
+      const target = exactBox || snBox || (lastFiltered.length === 1 ? lastFiltered[0] : null);
+
+      if (target) {
+        playBeep(true);
+        copyText(`${target.box} → ${target.labelCode}`, 'Đã tìm thấy', true);
+        openDetailModal(target.box);
+      } else if (lastFiltered.length > 0) {
+        playBeep(true);
+        copyText(`${code} (${lastFiltered.length} box)`, 'Đã lọc', true);
+      } else {
+        playBeep(false);
+        copyText(code, 'Không tìm thấy', false);
+      }
+    };
+
+    // Camera Scanner (Khung ngắm khớp 100% qrbox + Torch + Zoom + Native BarcodeDetector)
+    const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    const pickBestRearCameraId = async () => {
+      try {
+        const cams = await Html5Qrcode.getCameras();
+        if (!cams || !cams.length) return null;
+        const back = cams.filter(c => /back|rear|environment|sau/i.test(c.label || ''));
+        if (back.length) {
+          const main = back.find(c => !/ultra|wide\s*angle|0\.5x|tele|macro/i.test(c.label || ''));
+          return (main || back[0]).id;
+        }
+        return cams.length > 1 ? cams[cams.length - 1].id : cams[0].id;
+      } catch {
+        return null;
+      }
+    };
+
+    const syncReticleToQrbox = () => {
+      const vp = document.getElementById('scannerViewport');
+      const ret = document.getElementById('scanReticle');
+      if (!vp || !ret) return;
+      const w = Math.min(Math.max(Math.floor(vp.clientWidth * 0.82), 210), 320);
+      const h = Math.min(Math.max(Math.floor(vp.clientHeight * 0.38), 96), 140);
+      ret.style.width = `${w}px`;
+      ret.style.height = `${h}px`;
+    };
+
+    const configureCameraOptics = async () => {
+      activeZoomRange = null;
+      const zoomBox = document.getElementById('zoomControls');
+      zoomBox.classList.add('hidden'); zoomBox.classList.remove('flex');
+      try {
+        const videoEl = document.querySelector('#reader video');
+        if (!videoEl) return;
+        videoEl.setAttribute('playsinline', 'true');
+        videoEl.setAttribute('webkit-playsinline', 'true');
+        videoEl.muted = true;
+        const track = videoEl.srcObject?.getVideoTracks?.()[0];
+        if (!track || !track.getCapabilities) return;
+        const caps = track.getCapabilities();
+        if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+          activeZoomRange = { min: caps.zoom.min, max: caps.zoom.max };
+          zoomBox.classList.remove('hidden'); zoomBox.classList.add('flex');
+        }
+        if (caps.focusMode && caps.focusMode.includes('continuous')) {
+          track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+        }
+      } catch {}
+    };
+
+    window.toggleTorch = () => {
+      if (!isScannerRunning || !html5Qr) return;
+      isTorchOn = !isTorchOn;
+      html5Qr.applyVideoConstraints({ advanced: [{ torch: isTorchOn }] })
+        .then(() => {
+          document.getElementById('torchLabel').textContent = isTorchOn ? 'Tắt Flash' : 'Flash';
+          document.getElementById('btnTorch').classList.toggle('bg-amber-500', isTorchOn);
+          document.getElementById('btnTorch').classList.toggle('text-slate-900', isTorchOn);
+        })
+        .catch(() => {
+          isTorchOn = false;
+          copyText('Camera không hỗ trợ đèn Flash', 'Flash', false);
+        });
+    };
+
+    window.setScannerZoom = async (targetZoom) => {
+      if (!isScannerRunning || !activeZoomRange) return;
+      try {
+        const track = document.querySelector('#reader video')?.srcObject?.getVideoTracks?.()[0];
+        if (!track) return;
+        const clamped = Math.min(Math.max(targetZoom, activeZoomRange.min), activeZoomRange.max);
+        await track.applyConstraints({ advanced: [{ zoom: clamped }] });
+        document.querySelectorAll('#zoomControls .zoom-btn').forEach(btn => {
+          const active = Math.abs(parseFloat(btn.dataset.zoom) - targetZoom) < 0.05;
+          btn.className = active
+            ? 'zoom-btn px-2 py-1 rounded font-bold bg-indigo-600 text-white'
+            : 'zoom-btn px-2 py-1 rounded font-bold text-slate-200 hover:bg-slate-600';
+        });
+      } catch {}
+    };
+
+    const startNativeBarcodeLoop = () => {
+      if (!('BarcodeDetector' in window)) return;
+      try {
+        if (!nativeBarcodeDetector) {
+          nativeBarcodeDetector = new window.BarcodeDetector({
+            formats: ['code_128', 'code_39', 'qr_code', 'data_matrix', 'ean_13', 'itf']
+          });
+        }
+        document.getElementById('barcodeEngineBadge').innerHTML = '<i class="fa-solid fa-bolt text-amber-300 mr-0.5"></i>Native Siêu tốc';
+        if (nativeScanInterval) clearInterval(nativeScanInterval);
+        isNativeDetecting = false;
+        nativeScanInterval = setInterval(async () => {
+          if (!isScannerRunning || isNativeDetecting) return;
+          const videoEl = document.querySelector('#reader video');
+          if (!videoEl || videoEl.readyState < 2) return;
+          isNativeDetecting = true;
+          try {
+            const list = await nativeBarcodeDetector.detect(videoEl);
+            if (list && list.length) {
+              const val = String(list[0].rawValue || '').trim();
+              if (val.length >= 3) {
+                clearInterval(nativeScanInterval); nativeScanInterval = null;
+                await closeScannerModal();
+                handleScannedCode(val);
+              }
+            }
+          } catch {}
+          finally { isNativeDetecting = false; }
+        }, 50);
+      } catch {}
+    };
+
     window.openScannerModal = async () => {
       document.getElementById('scannerModal').classList.remove('hidden');
+      syncReticleToQrbox();
       const status = document.getElementById('scannerStatus');
       if (typeof Html5Qrcode === 'undefined') {
         status.textContent = 'Không tải được thư viện quét mã.';
         return;
       }
-      try {
-        html5Qr = new Html5Qrcode('reader');
-        status.textContent = 'Đang mở camera...';
-        await html5Qr.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 260, height: 150 } },
-          (decoded) => {
-            const val = decoded.trim();
-            document.getElementById('searchInput').value = val;
-            document.getElementById('btnClearSearch').classList.remove('hidden');
-            copyText(val, 'Đã quét');
-            closeScannerModal();
-            renderBoxes();
-            // Auto open modal if exact box match
-            const exact = ALL_BOXES.find(b => b.box.toLowerCase() === val.toLowerCase());
-            if (exact) openDetailModal(exact.box);
-          },
-          () => {}
-        );
-        status.textContent = 'Hướng camera vào mã BOX NAME hoặc S/N...';
-      } catch (e) {
-        status.textContent = 'Không mở được camera: ' + e.message;
+
+      const formats = [
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.DATA_MATRIX,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.ITF,
+      ];
+
+      if (!html5Qr) {
+        html5Qr = new Html5Qrcode('reader', {
+          formatsToSupport: formats,
+          experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+        });
       }
-    };
-    window.closeScannerModal = async () => {
-      document.getElementById('scannerModal').classList.add('hidden');
-      if (html5Qr) {
-        try { await html5Qr.stop(); await html5Qr.clear(); } catch {}
-        html5Qr = null;
+
+      const ios = isIOS();
+      const cfg = {
+        fps: ios ? 15 : 25,
+        disableFlip: false,
+        formatsToSupport: formats,
+        qrbox: (vw, vh) => ({
+          width: Math.min(Math.max(Math.floor(vw * 0.82), 210), 320),
+          height: Math.min(Math.max(Math.floor(vh * 0.38), 96), 140),
+        }),
+      };
+
+      const onDecoded = async (decoded) => {
+        if (!isScannerRunning) return;
+        await closeScannerModal();
+        handleScannedCode(decoded);
+      };
+
+      status.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1 text-indigo-400"></i>Đang mở camera...';
+      try {
+        const camId = await pickBestRearCameraId();
+        await html5Qr.start(camId || { facingMode: 'environment' }, cfg, onDecoded, () => {});
+        isScannerRunning = true;
+        isTorchOn = false;
+        syncReticleToQrbox();
+        await configureCameraOptics();
+        startNativeBarcodeLoop();
+        status.textContent = 'Căn mã vạch nằm gọn trong khung vàng...';
+      } catch (e) {
+        try {
+          await html5Qr.start({ facingMode: 'environment' }, cfg, onDecoded, () => {});
+          isScannerRunning = true;
+          syncReticleToQrbox();
+          await configureCameraOptics();
+          startNativeBarcodeLoop();
+          status.textContent = 'Căn mã vạch nằm gọn trong khung vàng...';
+        } catch (e2) {
+          status.textContent = 'Không mở được camera: ' + (e2.message || e.message);
+        }
       }
     };
 
-    // Sticky bar observer
+    window.closeScannerModal = async () => {
+      isScannerRunning = false;
+      isTorchOn = false;
+      if (nativeScanInterval) { clearInterval(nativeScanInterval); nativeScanInterval = null; }
+      document.getElementById('scannerModal').classList.add('hidden');
+      document.getElementById('torchLabel').textContent = 'Flash';
+      document.getElementById('btnTorch').classList.remove('bg-amber-500', 'text-slate-900');
+      if (html5Qr) {
+        try { await html5Qr.stop(); } catch {}
+      }
+    };
+
+    window.addEventListener('resize', () => { if (isScannerRunning) syncReticleToQrbox(); });
+
+    // Sticky bar shadow observer
     const obs = new IntersectionObserver(([entry]) => {
       const stuck = !entry.isIntersecting;
       document.getElementById('stickyControlBar').classList.toggle('is-stuck', stuck);
