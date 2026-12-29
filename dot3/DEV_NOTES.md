@@ -78,3 +78,4 @@ Chỉ chứa dữ liệu **Đợt 3 · LOT 5 (15DEC) · Hồ Chí Minh** (tách 
 - `v2026.12.29-01`: Bản đầu tiên 4 tab + đối soát 452 sheet (0 sai lệch).
 - `v2026.12.29-02`: Thiết kế lại Box-first bám `bbnt-dot2-cloud.html`, bỏ auth, nhãn `SITE-DOT3`, bảng 5 cột.
 - `v2026.12.29-03`: Chuẩn hóa khung quét barcode + Torch/Zoom + Native BarcodeDetector; tìm kiếm đa từ khóa không dấu; modal responsive không kéo ngang (card mobile / table-fixed desktop); auto-check version mới; thêm `DEV_NOTES.md`.
+- `v2026.12.29-04`: Box có nhiều site chung hiện nhãn phụ danh sách site chung ngay ngoài card chính (tự gộp dải liên tiếp như `HCM-L4-001 → HCM-L4-134`, có nút Xem hết nếu > 6 nhóm/site).

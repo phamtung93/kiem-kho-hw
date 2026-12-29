@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.29-03",
-  "updatedAt": "2026-12-29T10:42:00+07:00",
-  "notes": "Chuẩn khung quét barcode + Torch/Zoom + Native BarcodeDetector; tìm kiếm đa từ khóa không dấu; chi tiết responsive không kéo ngang (card trên mobile, table-fixed trên desktop); tự kiểm tra version mới"
+  "version": "2026.12.29-04",
+  "updatedAt": "2026-12-29T10:47:00+07:00",
+  "notes": "Hiển thị nhãn phụ danh sách các site chung (tự gộp dải liên tiếp + nút xem hết) ngay ngoài giao diện chính"
 }
