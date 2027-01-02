@@ -613,7 +613,14 @@ async function loadBoxPhotos(key) {
   const grid = document.getElementById('boxPhotosGrid');
   const countEl = document.getElementById('boxPhotosCount');
   if (!fbDb || !grid) return;
-  grid.innerHTML = '<div class="col-span-full py-3 flex items-center justify-center gap-2 text-xs text-blue-700 bg-blue-50/70 rounded-lg border border-blue-200"><i class="fa-solid fa-spinner fa-spin"></i><span>Đang tải ảnh từ Cloud...</span></div>';
+  const expected = Math.min(Math.max(Number((checkState[key] && checkState[key].photoCount) || 0), 0), 8);
+  if (expected > 0) {
+    grid.innerHTML = Array.from({ length: expected }, () =>
+      '<div class="rounded-lg border border-slate-200 bg-slate-200/80 animate-pulse aspect-square flex items-center justify-center"><i class="fa-regular fa-image text-slate-400 text-lg"></i></div>'
+    ).join('');
+  } else {
+    grid.innerHTML = '<div class="col-span-full h-16 flex items-center justify-center gap-2 text-xs text-slate-400 bg-slate-100/80 rounded-lg border border-dashed border-slate-300"><i class="fa-solid fa-spinner fa-spin text-blue-500"></i><span>Đang kiểm tra ảnh...</span></div>';
+  }
   try {
     const snap = await fbDb.collection('dot2_checks').doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
     currentModalPhotos = [];
@@ -648,7 +655,7 @@ function renderBoxPhotosGrid(key) {
     ? currentModalPhotos
     : currentModalPhotos.filter(p => (p.scope || 'BOX') === currentPhotoScopeFilter);
   if (list.length === 0) {
-    grid.innerHTML = '<div class="col-span-full text-[11px] text-slate-400 italic py-2 text-center">Chưa có ảnh ở mục này</div>';
+    grid.innerHTML = '<div class="col-span-full h-16 flex items-center justify-center text-[11px] text-slate-400 italic bg-white/70 rounded-lg border border-dashed border-slate-200">Chưa có ảnh ở mục này</div>';
     return;
   }
   grid.innerHTML = list.map((p, i) => {
@@ -661,7 +668,7 @@ function renderBoxPhotosGrid(key) {
     const canDeletePhoto = editable || (canAddPhoto && p && p.uploadedBy === currentUserEmail);
     return `
       <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
-        <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="Ảnh ${i + 1}">
+        <img src="${p.dataUrl}" loading="lazy" decoding="async" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="Ảnh ${i + 1}">
         ${scBadge}
         ${canDeletePhoto ? `
           <button type="button" onclick="deleteBoxPhoto('${key}', '${p.id}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 text-white text-[10px] flex items-center justify-center shadow hover:bg-rose-700" title="Xóa ảnh">
@@ -1147,24 +1154,28 @@ async function bakeWatermarkToJpegDataUrl(file, stampCfg, maxDim = 1024, quality
   }
 }
 
-async function confirmAndUploadStampedPhotos() {
+async function confirmAndUploadStampedPhotos(captureMore = false) {
   if (!pendingStampState) return;
   const st = { ...pendingStampState, note: (document.getElementById('stampNoteInput').value || '').trim() };
   closePhotoStampModal();
   const { key, files } = st;
-  setGlobalBusy(true, `Đang đóng dấu & tải ảnh (0/${files.length})...`);
-  showToast('Đang đóng dấu & tải ảnh...', `Xử lý ${files.length} ảnh`, true);
+
+  // Nếu bấm "Lưu & Chụp thêm": mở lại camera ngay để không phải chờ upload xong!
+  if (captureMore) {
+    setTimeout(() => {
+      try { triggerBoxPhotoUpload(key, true, st.scope || 'BOX', Number(st.refIndex ?? -1), st.refLabel || ''); } catch (e) {}
+    }, 120);
+  }
+
+  // Upload nền song song + nén tối ưu 960px / 0.72 để nhanh hơn trên 4G
+  showToast('Đang tải ảnh nền...', `Đang lưu ${files.length} ảnh lên Cloud`, true);
   try {
     if (!fbDb || !currentUserEmail) {
       throw new Error('Mất kết nối Cloud hoặc hết phiên đăng nhập, vui lòng tải lại trang');
     }
     const photosCol = fbDb.collection('dot2_checks').doc(key).collection('photos');
-    const uploadedItems = [];
-    let idx = 0;
-    for (const f of files) {
-      idx++;
-      setGlobalBusy(true, `Đang tải ảnh lên Cloud (${idx}/${files.length})...`);
-      const dataUrl = await bakeWatermarkToJpegDataUrl(f, st, 1024, 0.76);
+    const uploadedItems = await Promise.all(files.map(async (f) => {
+      const dataUrl = await bakeWatermarkToJpegDataUrl(f, st, 960, 0.72);
       const photoPayload = {
         dataUrl,
         note: st.note || '',
@@ -1176,8 +1187,8 @@ async function confirmAndUploadStampedPhotos() {
         uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
       const docRef = await photosCol.add(photoPayload);
-      uploadedItems.push({ ...photoPayload, id: docRef.id, uploadedAt: new Date() });
-    }
+      return { ...photoPayload, id: docRef.id, uploadedAt: new Date() };
+    }));
     const metaPatch = {
       photoCount: firebase.firestore.FieldValue.increment(uploadedItems.length)
     };
@@ -1186,7 +1197,7 @@ async function confirmAndUploadStampedPhotos() {
       metaPatch.editingAt = firebase.firestore.FieldValue.serverTimestamp();
     }
     await fbDb.collection('dot2_checks').doc(key).set(metaPatch, { merge: true });
-    showToast('Đã lưu ảnh có Timestamp lên Cloud', `${files.length} ảnh đã được đồng bộ`, true);
+    showToast('Đã lưu ảnh lên Cloud', `${files.length} ảnh đã đồng bộ`, true);
     if (currentOpenModalKey === key) {
       currentModalPhotos = currentModalPhotos.concat(uploadedItems);
       renderBoxPhotosGrid(key);
@@ -1197,11 +1208,7 @@ async function confirmAndUploadStampedPhotos() {
     }
   } catch (e) {
     const errMsg = (e && (e.code || e.message)) ? `${e.code ? '[' + e.code + '] ' : ''}${e.message || e}` : String(e);
-    const fInfo = files && files[0] ? `${files[0].name || 'photo'} (${files[0].type || 'unknown'}, ${(files[0].size / 1048576).toFixed(2)}MB)` : '';
     showToast('Lỗi lưu ảnh', errMsg, false);
-    alert(`Lỗi lưu ảnh (v14.13-ios):\n${errMsg}\nFile: ${fInfo}\nNếu mở trong Zalo/Messenger, hãy copy link mở bằng Safari.`);
-  } finally {
-    setGlobalBusy(false);
   }
 }
 

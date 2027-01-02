@@ -257,14 +257,7 @@ function canModifyBox(cur, targetStatus) {
     showToast('Đang có người thao tác', `Box đang được ${activeEditor} giữ lượt chỉnh sửa!`, false);
     return false;
   }
-  if (cur && cur.locked && cur.status !== 'MISSING' && currentUserRole !== 'admin' && cur.checkedBy && cur.checkedBy !== currentUserEmail) {
-    showToast('Box đã bị khóa Mutex', `Đã được ${cur.checkedBy} check lúc ${cur.checkedAtText || ''}`, false);
-    return false;
-  }
-  if (targetStatus === 'MISSING' && currentUserRole !== 'admin' && cur && cur.checkedBy && cur.checkedBy !== currentUserEmail) {
-    showToast('Cần quyền Admin', 'Chỉ Admin mới được mở khóa box người khác đã check', false);
-    return false;
-  }
+  // Đợt 3 Cloud: cho phép checker/admin check, sửa lại & reset (có xác nhận) kể cả khi người khác đã check trước đó
   return true;
 }
 
@@ -1231,16 +1224,10 @@ function renderCases() {
         ` : '')}
       </div>
 
-      <!-- Action Buttons: Checkbox nhanh Đã check + Kiểm chi tiết / Ảnh -->
+      <!-- Action Buttons: Ngoài màn hình chính CHỈ hiển thị trạng thái + vào chi tiết mới check -->
       <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-        ${currentUserRole !== 'viewer' ? `
-          <label class="min-h-[38px] px-2.5 py-1.5 rounded-lg border ${st === 'OK' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'} text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0" onclick="event.stopPropagation()" title="Tick nhanh Đã check / Hoàn tất">
-            <input type="checkbox" ${st === 'OK' ? 'checked' : ''} onchange="setCaseStatus('${key}', this.checked ? 'OK' : 'MISSING')" class="w-4 h-4 accent-emerald-600 rounded">
-            <span>Đã check</span>
-          </label>
-        ` : ''}
-        <button onclick="openBoxForCheck('${key}', '${st === 'MISSING' ? 'CHECK' : 'VIEW'}', this)" class="flex-1 sm:flex-none min-h-[38px] px-3.5 py-1.5 ${st === 'MISSING' ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'} shadow-sm rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
-          <i class="fa-solid fa-table-list"></i><span>${st === 'MISSING' ? 'Chi tiết / Ảnh' : 'Xem / Ảnh'}</span>
+        <button onclick="openBoxForCheck('${key}', '${st === 'MISSING' ? 'CHECK' : 'VIEW'}', this)" class="flex-1 sm:flex-none min-h-[38px] px-4 py-1.5 ${st === 'MISSING' ? 'bg-blue-600 hover:bg-blue-700 text-white' : (st === 'OK' ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300')} shadow-sm rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+          <i class="fa-solid ${st === 'MISSING' ? 'fa-clipboard-check' : 'fa-pen-to-square'}"></i><span>${st === 'MISSING' ? 'Xem chi tiết' : 'Xem / Sửa'}</span>
         </button>
       </div>
     `;
@@ -1263,8 +1250,7 @@ function isBoxEditableByMe(key) {
   if (currentUserRole === 'viewer') return false;
   const st = checkState[key] || {};
   const activeEditor = getActiveEditor(st);
-  if (activeEditor && activeEditor !== currentUserEmail) return false;
-  if (st.locked && st.status !== 'MISSING' && currentUserRole !== 'admin' && st.checkedBy && st.checkedBy !== currentUserEmail) return false;
+  if (activeEditor && activeEditor !== currentUserEmail && currentUserRole !== 'admin') return false;
   return true;
 }
 
@@ -1300,29 +1286,15 @@ function scheduleBoxDetailsSave(key, patchFn, delayMs = 300) {
   detailDebounceTimers[key] = { timer, patchFn };
 }
 
+const _modalDraftDirty = {};
+const _modalOriginalSnapshots = {};
+
 async function saveBoxDetailsFields(key, patch) {
-  if (!fbDb) return;
-  if (!isBoxEditableByMe(key)) {
-    showToast('Không thể chỉnh sửa', 'Box đang được người khác giữ lượt hoặc đã khóa', false);
-    return;
-  }
-  if (!pendingDetailSaves[key]) pendingDetailSaves[key] = [];
-  const p = (async () => {
-    try {
-      await fbDb.collection('dot2_checks').doc(key).set({
-        ...patch,
-        editingBy: currentUserEmail,
-        editingAt: firebase.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
-    } catch (e) {
-      showToast('Lỗi lưu chi tiết', e.message, false);
-    }
-  })();
-  pendingDetailSaves[key].push(p);
-  try {
-    await p;
-  } finally {
-    pendingDetailSaves[key] = (pendingDetailSaves[key] || []).filter(x => x !== p);
+  // Đợt 3 Cloud: lưu nháp cục bộ, CHỈ ghi lên Cloud khi người dùng nhấn nút Xác nhận!
+  if (!isBoxEditableByMe(key)) return;
+  _modalDraftDirty[key] = true;
+  if (patch && typeof patch === 'object') {
+    checkState[key] = { ...(checkState[key] || {}), ...patch };
   }
 }
 
@@ -1546,24 +1518,22 @@ function renderModalPartsAndExtras(key) {
 
       cardsHtml += `
         <div class="rounded-xl border ${cardCls} p-2.5 space-y-2 shadow-sm transition">
-          <!-- Hàng 1: STT + Model + Trạng thái kiểm + SL PL -->
+          <!-- Hàng 1: STT + Model + SL + Trạng thái -->
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-bold">#${idx + 1}</span>
-                <span class="font-black text-slate-900 text-xs sm:text-sm font-mono break-all">${escapeHtml(it.model || it.part_no)}</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${cls.badgeClass}">${cls.name}</span>
-                ${it.ax ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${it.ax === 'NGOÀI ANNEX' ? 'bg-purple-50 text-purple-800 border-purple-300' : (it.ax === 'CÓ GIAO DƯ' ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-emerald-50 text-emerald-700 border-emerald-200')}">${escapeHtml(it.ax)}</span>` : ''}
+                <span class="font-black text-slate-900 text-xs sm:text-sm font-mono break-words">${escapeHtml(it.model || it.part_no || '—')}</span>
                 ${statusPill}
               </div>
-              <p class="text-[11px] text-slate-700 mt-0.5 leading-snug break-words">${escapeHtml(it.desc)}</p>
-              <div class="text-[11px] text-slate-600 mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono">
-                ${it.part_no ? `<span>Part: <b>${escapeHtml(it.part_no)}</b></span>` : ''}
-                <span>SN PL: <b class="text-indigo-950 break-all">${it.sn ? escapeHtml(it.sn) : '—'}</b></span>
-                ${it.alt_sn ? `<span class="text-amber-800">SN phụ: <b>${escapeHtml(it.alt_sn)}</b></span>` : ''}
+              <p class="text-[11px] text-slate-700 mt-1 leading-snug break-words">${escapeHtml((it.desc || '').replace(/^\[[^\]]+\]\s*/, ''))}</p>
+              <div class="text-[11px] text-slate-600 mt-1 flex flex-wrap gap-x-3 gap-y-1 font-mono">
+                <span class="break-all">S/N: ${it.sn ? String(it.sn).split(/\r?\n/).filter(Boolean).map(s => `<button type="button" onclick="navigator.clipboard?.writeText('${escapeHtml(s)}'); showToast('Đã copy S/N', '${escapeHtml(s)}', true)" class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-100 border border-slate-200 text-slate-900 font-semibold">${escapeHtml(s)}</button>`).join('') : '<b class="text-slate-300">—</b>'}</span>
+                <span>Container: <b class="text-slate-800">${escapeHtml(it.container || c.pack_number || '—')}</b></span>
+                ${c.is_shared && it.site ? `<span class="px-1.5 py-0.2 rounded bg-amber-100 border border-amber-200 text-amber-900 font-bold text-[10px]">${escapeHtml(it.site)}-DOT3</span>` : ''}
               </div>
             </div>
-            <span class="shrink-0 bg-blue-50 border border-blue-200 text-blue-800 font-mono font-black px-2 py-1 rounded-lg text-xs">PL: ${plQty} ${escapeHtml(it.uom)}</span>
+            <span class="shrink-0 bg-blue-50 border border-blue-200 text-blue-800 font-mono font-black px-2 py-1 rounded-lg text-xs">SL: ${plQty} ${escapeHtml(it.uom || '')}</span>
           </div>
 
           <!-- Hàng 2: 2 nút Đủ & Khớp | Thiếu / Sai -->
@@ -1730,19 +1700,19 @@ function renderModalSmartActionButton(key) {
 
   if (outcome.status === 'ISSUE') {
     const diffTags = [];
-    if (outcome.issueCount > 0) diffTags.push(`${outcome.issueCount} mục thiếu/sai`);
-    if (outcome.extraCount > 0) diffTags.push(`${outcome.extraCount} hàng dư`);
+    if (outcome.issueCount > 0) diffTags.push(`${outcome.issueCount} thiếu/sai`);
+    if (outcome.extraCount > 0) diffTags.push(`${outcome.extraCount} dư`);
     actionWrap.innerHTML = `
       <button type="button" onclick="submitSmartBoxCheck('${key}', this)" class="min-h-[42px] px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
         <i class="fa-solid fa-circle-exclamation"></i>
-        <span>Hoàn tất · Có sai khác (${diffTags.join(', ')})</span>
+        <span>Xác nhận · Có sai khác (${diffTags.join(', ')})</span>
       </button>
     `;
   } else {
     actionWrap.innerHTML = `
       <button type="button" onclick="submitSmartBoxCheck('${key}', this)" class="min-h-[42px] px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm">
         <i class="fa-solid fa-check-double"></i>
-        <span>${curSt === 'OK' ? 'Cập nhật · Đã check đủ hàng' : 'Hoàn tất · Đã check đủ hàng'}</span>
+        <span>${curSt === 'OK' ? 'Xác nhận cập nhật · Đã check' : 'Xác nhận · Đã check'}</span>
       </button>
     `;
   }
@@ -1751,13 +1721,39 @@ function renderModalSmartActionButton(key) {
 async function submitSmartBoxCheck(key, btnEl) {
   if (!isBoxEditableByMe(key)) return;
   await withBtnBusy(btnEl, 'Đang lưu Cloud...', async () => {
-    await flushPendingDetailSaves(key);
+    // Lưu cả partChecks + extraItems + status + note lên Firestore ĐÚNG 1 LẦN khi bấm Xác nhận!
+    if (detailDebounceTimers[key]) {
+      clearTimeout(detailDebounceTimers[key].timer);
+      const fn = detailDebounceTimers[key].patchFn;
+      delete detailDebounceTimers[key];
+      if (fn) {
+        checkState[key] = { ...(checkState[key] || {}), ...fn() };
+      }
+    }
+    const st = checkState[key] || {};
     const outcome = computeSmartBoxOutcome(key);
-    const curNote = (checkState[key] && checkState[key].note) || '';
+    const curNote = st.note || '';
     const finalNote = outcome.status === 'ISSUE'
-      ? (outcome.summaryNote || curNote || 'Có sai khác so với BBNT')
+      ? (outcome.summaryNote || curNote || 'Có sai khác')
       : curNote;
-    await runMutexStatusTransaction(key, outcome.status, finalNote);
+
+    if (fbDb) {
+      await fbDb.collection('dot2_checks').doc(key).set({
+        partChecks: st.partChecks || {},
+        extraItems: Array.isArray(st.extraItems) ? st.extraItems : [],
+        status: outcome.status,
+        note: finalNote,
+        checkedBy: currentUserEmail,
+        checkedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        locked: true,
+        editingBy: firebase.firestore.FieldValue.delete(),
+        editingAt: firebase.firestore.FieldValue.delete()
+      }, { merge: true });
+    }
+    delete _modalDraftDirty[key];
+    delete _modalOriginalSnapshots[key];
+    showToast('Đã xác nhận & lưu Cloud', outcome.status === 'OK' ? 'Box đã check đủ hàng' : 'Đã ghi nhận sai khác', true);
+    await closeModal();
   });
 }
 
@@ -1785,40 +1781,22 @@ function showModal(key, mode = 'VIEW') {
   if (editLockHeartbeatTimer) clearInterval(editLockHeartbeatTimer);
 
   const meta = getBoxSummaryMeta(c);
+  // Lưu snapshot gốc để nếu đóng mà chưa bấm Xác nhận sẽ tự hoàn nguyên bản nháp
+  _modalOriginalSnapshots[key] = checkState[key] ? JSON.parse(JSON.stringify(checkState[key])) : null;
+  delete _modalDraftDirty[key];
+
   const modalStObj = checkState[key] || {};
   const modalSt = modalStObj.status || 'MISSING';
   const editable = isBoxEditableByMe(key);
   const canAddPhoto = canAddPhotoToBox(key);
   const labelMain = c.label_code || meta.labelCode;
+  const expectedPhotos = Math.min(Math.max(Number(modalStObj.photoCount || 0), 0), 8);
+  const photoPlaceholderHtml = expectedPhotos > 0
+    ? Array.from({ length: expectedPhotos }, () => '<div class="rounded-lg border border-slate-200 bg-slate-200/80 animate-pulse aspect-square flex items-center justify-center"><i class="fa-regular fa-image text-slate-400 text-lg"></i></div>').join('')
+    : '<div class="col-span-full h-16 flex items-center justify-center text-[11px] text-slate-400 italic bg-white/70 rounded-lg border border-dashed border-slate-200">Chưa có ảnh ở mục này</div>';
+
   document.getElementById('modalTitle').innerText = `BOX ${c.box_name || 'N/A'}`;
   document.getElementById('modalSubtitle').innerText = `${labelMain} • ${c.category === 'POWER' ? 'Nguồn (Power)' : 'Thiết bị IP'}`;
-
-  // Bảng tóm tắt 5 cột gọn, KHÔNG kéo ngang (Card trên mobile, table-fixed trên desktop)
-  const buildSnChips = (snStr) => {
-    const arr = String(snStr || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-    if (!arr.length) return '<span class="text-slate-300">—</span>';
-    return `<div class="flex flex-wrap gap-1">${arr.map(s => `<span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] text-slate-800 break-all">${escapeHtml(s)}</span>`).join('')}</div>`;
-  };
-  const compactMobileCards = (c.items || []).map(it => `
-    <div class="rounded-lg border border-slate-200 bg-white p-2 space-y-1 text-[11px]">
-      <div class="flex items-start justify-between gap-2">
-        <div class="font-mono font-bold text-slate-900 break-words min-w-0">${escapeHtml(it.model || it.part_no || '—')}</div>
-        <span class="shrink-0 px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 font-mono font-bold text-[10px] text-blue-800">SL: ${escapeHtml(it.qty)} ${escapeHtml(it.uom || '')}</span>
-      </div>
-      <div class="text-slate-600 leading-snug break-words">${escapeHtml((it.desc || '').replace(/^\[[^\]]+\]\s*/, ''))}</div>
-      ${it.sn ? buildSnChips(it.sn) : ''}
-      <div class="text-[10px] text-slate-500 pt-0.5">Container: <b class="font-mono text-slate-700">${escapeHtml(it.container || c.pack_number || '—')}</b>${c.is_shared && it.site ? ` · <span class="font-mono font-bold text-amber-800">${escapeHtml(it.site)}-DOT3</span>` : ''}</div>
-    </div>
-  `).join('');
-  const compactDesktopRows = (c.items || []).map(it => `
-    <tr class="hover:bg-blue-50/30 align-top">
-      <td class="px-2.5 py-1.5 text-slate-700 break-words">${c.is_shared && it.site ? `<div class="inline-block mb-0.5 px-1 rounded bg-amber-50 border border-amber-200 font-mono text-[10px] font-bold text-amber-900">${escapeHtml(it.site)}-DOT3</div>` : ''}<div>${escapeHtml((it.desc || '').replace(/^\[[^\]]+\]\s*/, ''))}</div></td>
-      <td class="px-2 py-1.5 font-mono font-semibold text-slate-900 break-words">${escapeHtml(it.model || it.part_no || '—')}</td>
-      <td class="px-2 py-1.5 font-mono font-bold text-center text-slate-900">${escapeHtml(it.qty)}<div class="text-[10px] font-normal text-slate-500">${escapeHtml(it.uom || '')}</div></td>
-      <td class="px-2 py-1.5">${buildSnChips(it.sn)}</td>
-      <td class="px-2 py-1.5 font-mono text-[10px] text-slate-700 break-all">${escapeHtml(it.container || c.pack_number || '—')}</td>
-    </tr>
-  `).join('');
 
   let html = `
     <div id="modalLockBanner" class="p-2 rounded-xl bg-slate-100 text-slate-600 text-xs flex items-center gap-2">
@@ -1826,21 +1804,25 @@ function showModal(key, mode = 'VIEW') {
       <span>Đang đồng bộ khóa lượt thao tác...</span>
     </div>
 
-    <!-- 1. Nhãn dán chính + Nhãn phụ + Checkbox nhanh Đã check -->
+    <!-- 1. Nhãn dán chính + Nhãn phụ + Trạng thái + Reset (có xác nhận) -->
     <div class="bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="text-[10px] text-amber-800 font-bold uppercase">Nhãn dán chính</div>
           <div class="text-sm sm:text-base font-mono font-black text-amber-950 break-all"><i class="fa-solid fa-tag mr-1 text-amber-700"></i>${escapeHtml(labelMain)}</div>
         </div>
-        ${editable ? `
-          <label class="px-3 py-2 rounded-xl border-2 ${modalSt === 'OK' ? 'bg-emerald-600 border-emerald-700 text-white' : 'bg-white border-emerald-500 text-emerald-800 hover:bg-emerald-50'} text-xs font-bold flex items-center gap-2 cursor-pointer shadow-sm shrink-0">
-            <input type="checkbox" ${modalSt === 'OK' ? 'checked' : ''} onchange="setCaseStatus('${key}', this.checked ? 'OK' : 'MISSING'); showModal('${key}', 'VIEW');" class="w-4 h-4 accent-emerald-600 rounded">
-            <span>${modalSt === 'OK' ? 'Đã check' : 'Đánh dấu Đã check'}</span>
-          </label>
-        ` : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${modalSt === 'OK' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${modalSt === 'OK' ? 'Đã check' : 'Chưa check'}</span>`}
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${modalSt === 'OK' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : (modalSt === 'ISSUE' ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-slate-200 text-slate-700')}">
+            ${modalSt === 'OK' ? '<i class="fa-solid fa-check-double mr-1"></i>Đã check' : (modalSt === 'ISSUE' ? '<i class="fa-solid fa-circle-exclamation mr-1"></i>Có sai khác' : 'Chưa check')}
+          </span>
+          ${(modalSt !== 'MISSING' && editable) ? `
+            <button type="button" onclick="requestStatusChange('${key}', 'MISSING')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-rose-300 text-rose-700 text-[11px] font-bold" title="Đặt lại về Chưa check (có xác nhận)">
+              <i class="fa-solid fa-rotate-left mr-1"></i>Reset
+            </button>
+          ` : ''}
+        </div>
       </div>
-      ${modalStObj.checkedBy ? `<div class="text-[11px] text-emerald-800 font-medium"><i class="fa-solid fa-user-check mr-1"></i>Người check: <b>${escapeHtml(modalStObj.checkedBy)}</b>${modalStObj.checkedAtText ? ` · ${escapeHtml(modalStObj.checkedAtText)}` : ''}</div>` : ''}
+      ${modalStObj.checkedBy ? `<div class="text-[11px] text-emerald-800 font-medium"><i class="fa-solid fa-user-check mr-1"></i>Đã check bởi: <b>${escapeHtml(modalStObj.checkedBy)}</b>${modalStObj.checkedAtText ? ` · ${escapeHtml(modalStObj.checkedAtText)}` : ''}</div>` : ''}
       ${c.is_shared && c.shared_group ? `
         <div class="pt-1.5 border-t border-amber-300/70 text-[11px] text-purple-950 bg-purple-50/80 rounded-lg px-2 py-1 break-words">
           <i class="fa-solid fa-tags mr-1 text-purple-700"></i><b>Site chung (${c.shared_cns ? c.shared_cns.length : 0}):</b> <span class="font-mono">${escapeHtml(c.shared_group)}</span>
@@ -1848,66 +1830,36 @@ function showModal(key, mode = 'VIEW') {
       ` : ''}
     </div>
 
-    <!-- 2. Bảng vật tư gọn 5 cột (KHÔNG kéo ngang) -->
-    <div class="space-y-1.5">
-      <div class="flex items-center justify-between text-xs">
-        <span class="font-bold text-slate-800 uppercase tracking-wider">Danh sách vật tư (${c.items.length})</span>
-        ${c.pack_number ? `<span class="font-mono text-[11px] text-slate-500">Cont: <b>${escapeHtml(c.pack_number)}</b></span>` : ''}
-      </div>
-      <div class="sm:hidden space-y-1.5">${compactMobileCards}</div>
-      <div class="hidden sm:block border border-slate-200 rounded-xl overflow-hidden">
-        <table class="w-full table-fixed text-left border-collapse text-xs">
-          <colgroup>
-            <col style="width: 34%;">
-            <col style="width: 17%;">
-            <col style="width: 9%;">
-            <col style="width: 26%;">
-            <col style="width: 14%;">
-          </colgroup>
-          <thead class="bg-slate-100 text-slate-700 uppercase text-[10px]">
-            <tr>
-              <th class="px-2.5 py-2 border-b border-slate-200">Tên</th>
-              <th class="px-2 py-2 border-b border-slate-200">Model</th>
-              <th class="px-2 py-2 border-b border-slate-200 text-center">SL</th>
-              <th class="px-2 py-2 border-b border-slate-200">S/N</th>
-              <th class="px-2 py-2 border-b border-slate-200">Container No</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">${compactDesktopRows}</tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- 2.1 Check chi tiết từng món (Tùy chọn: thu gọn mặc định) -->
-    <details class="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
-      <summary class="cursor-pointer px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-800 select-none hover:bg-slate-100">
-        <span><i class="fa-solid fa-list-check text-blue-600 mr-1.5"></i>Check chi tiết từng món (tùy chọn)</span>
-        <span id="modalPartsProgress" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">0/${c.items.length}</span>
-      </summary>
-      <div class="p-2.5 pt-1 border-t border-slate-200 space-y-2">
+    <!-- 2. Gộp hiển thị vật tư & check từng vật tư làm 1 (không kéo ngang) -->
+    <div class="space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">Vật tư &amp; Kiểm tra (${c.items.length})</p>
+          <span id="modalPartsProgress" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">0/${c.items.length}</span>
+        </div>
         ${editable ? `
           <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" onclick="checkAllPartsOk('${key}')" class="min-h-[32px] px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm">
-              <i class="fa-solid fa-check-double mr-1"></i>Check tất cả đủ
+            <button type="button" onclick="checkAllPartsOk('${key}')" class="min-h-[30px] px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-sm">
+              <i class="fa-solid fa-check-double mr-1"></i>Tất cả đủ
             </button>
-            <button type="button" onclick="uncheckAllParts('${key}')" class="min-h-[32px] px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold">
+            <button type="button" onclick="uncheckAllParts('${key}')" class="min-h-[30px] px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg text-[11px] font-bold">
               <i class="fa-solid fa-rotate-left mr-1"></i>Bỏ check
             </button>
-            <button type="button" onclick="addExtraItem('${key}')" class="min-h-[32px] px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold ml-auto">
-              <i class="fa-solid fa-plus mr-1"></i>Thêm vật tư dư
+            <button type="button" onclick="addExtraItem('${key}')" class="min-h-[30px] px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[11px] font-bold">
+              <i class="fa-solid fa-plus mr-1"></i>Hàng dư
             </button>
           </div>
         ` : ''}
-        <div id="modalPartsList" class="space-y-2"></div>
-        <div id="modalExtraItemsWrap" class="space-y-2 hidden"></div>
       </div>
-    </details>
+      <div id="modalPartsList" class="space-y-2"></div>
+      <div id="modalExtraItemsWrap" class="space-y-2 hidden"></div>
+    </div>
 
-    <!-- 3. Chụp ảnh lưu lại (gần + bao trọn không gian) -->
+    <!-- 3. Ảnh hiện trạng (Placeholder cố định chống giật layout & lỗi scroll) -->
     <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
         <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">
-          Ảnh hiện trạng (<span id="boxPhotosCount">0/20</span>)
+          Ảnh hiện trạng (<span id="boxPhotosCount">${expectedPhotos}/20</span>)
         </p>
         ${canAddPhoto ? `
           <div class="flex items-center gap-2">
@@ -1921,11 +1873,11 @@ function showModal(key, mode = 'VIEW') {
         ` : ''}
       </div>
       <div class="text-[11px] text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5 mb-2">
-        <i class="fa-solid fa-camera-retro mr-1"></i>Khuyến nghị chụp: <b>1 ảnh gần</b> (rõ tem/vật tư) + <b>1 ảnh bao trọn</b> (không gian vị trí thùng đang để). Tự lưu người chụp &amp; thời gian.
+        <i class="fa-solid fa-camera-retro mr-1"></i>Khuyến nghị: <b>1 ảnh gần</b> (tem/vật tư) + <b>1 ảnh bao trọn</b> (không gian đặt thùng). Tự lưu người chụp &amp; giờ chụp.
       </div>
-      <div id="boxPhotosFilterBar" class="flex flex-wrap items-center gap-1 mb-2"></div>
-      <div id="boxPhotosGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-        <div class="col-span-full text-xs text-slate-500 text-center py-2"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang tải ảnh...</div>
+      <div id="boxPhotosFilterBar" class="flex flex-wrap items-center gap-1 mb-2 min-h-[24px]"></div>
+      <div id="boxPhotosGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5 min-h-[76px]">
+        ${photoPlaceholderHtml}
       </div>
     </div>
   `;
@@ -1967,7 +1919,17 @@ async function closeModal() {
   if (currentOpenModalKey) {
     const k = currentOpenModalKey;
     currentOpenModalKey = null;
-    try { await flushPendingDetailSaves(k); } catch (e) { console.warn('flushPendingDetailSaves:', e); }
+    if (detailDebounceTimers[k]) {
+      clearTimeout(detailDebounceTimers[k].timer);
+      delete detailDebounceTimers[k];
+    }
+    // Nếu đóng modal mà chưa nhấn nút Xác nhận -> hoàn nguyên nháp cục bộ
+    if (_modalDraftDirty[k]) {
+      if (_modalOriginalSnapshots[k]) checkState[k] = _modalOriginalSnapshots[k];
+      else delete checkState[k];
+      delete _modalDraftDirty[k];
+    }
+    delete _modalOriginalSnapshots[k];
     await releaseEditLock(k);
   }
   if (window._needsListRenderAfterModal) {
@@ -1979,7 +1941,7 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2027.01.02-02';
+const APP_VERSION = '2027.01.03-01';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;

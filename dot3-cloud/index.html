@@ -86,6 +86,12 @@
       padding-bottom: 0.45rem;
     }
 
+    /* Đảm bảo modal cuộn mượt trên iOS/Android kể cả khi ảnh load xong */
+    #modalContent {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
     /* Global top progress bar */
     @keyframes progressIndeterminate {
       0% { transform: translateX(-100%) scaleX(0.35); }
@@ -182,7 +188,7 @@
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
           <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">ĐỒNG KIỂM ĐỢT 3 <span class="hidden sm:inline">· CLOUD</span></h1>
-          <button type="button" onclick="checkAppVersion(true)" id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0" title="Bấm để kiểm tra bản mới">v2027.01.02-02</button>
+          <button type="button" onclick="checkAppVersion(true)" id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0" title="Bấm để kiểm tra bản mới">v2027.01.03-01</button>
           <span id="cloudStatusBadge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
             <i class="fa-solid fa-cloud"></i> Offline
           </span>
@@ -226,7 +232,7 @@
                 <div id="mobileMenuUserInfo" class="font-bold text-slate-800 truncate">Chưa đăng nhập</div>
                 <div class="flex items-center justify-between text-[10px]">
                   <span id="mobileMenuCloudInfo" class="text-emerald-700 font-semibold">● Cloud Live</span>
-                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2027.01.02-02</span>
+                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2027.01.03-01</span>
                 </div>
               </div>
               <button id="btnUserMgmtMobile" type="button" onclick="closeMobileHeaderMenu(); openUserMgmtModal();" class="hidden w-full text-left px-3 py-2.5 hover:bg-indigo-50 text-indigo-700 font-semibold flex items-center justify-between">
@@ -982,11 +988,14 @@
             <i class="fa-solid fa-arrows-to-dot mr-1"></i>Góc dưới trái
           </button>
         </div>
-        <div class="flex items-center justify-end gap-2 pt-1">
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
           <button type="button" onclick="closePhotoStampModal()" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-semibold">
             Hủy
           </button>
-          <button type="button" id="stampConfirmBtn" onclick="confirmAndUploadStampedPhotos()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
+          <button type="button" id="stampConfirmMoreBtn" onclick="confirmAndUploadStampedPhotos(true)" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-camera-rotate"></i><span>Lưu &amp; Chụp thêm</span>
+          </button>
+          <button type="button" id="stampConfirmBtn" onclick="confirmAndUploadStampedPhotos(false)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
             <i class="fa-solid fa-cloud-arrow-up"></i><span>Lưu &amp; Tải lên</span>
           </button>
         </div>
@@ -999,10 +1008,10 @@
   <input id="boxPhotoInput" type="file" accept="image/*" capture="environment" multiple class="hidden">
   <input id="boxGalleryInput" type="file" accept="image/*" multiple class="hidden">
 
-  <script src="./data/dot3-cloud-data.js?v=2027.01.02-02"></script>
-  <script src="./js/firebase-service.js?v=2027.01.02-02"></script>
-  <script src="./js/media-scanner.js?v=2027.01.02-02"></script>
-  <script src="./js/excel-export.js?v=2027.01.02-02"></script>
-  <script src="./js/app.js?v=2027.01.02-02"></script>
+  <script src="./data/dot3-cloud-data.js?v=2027.01.03-01"></script>
+  <script src="./js/firebase-service.js?v=2027.01.03-01"></script>
+  <script src="./js/media-scanner.js?v=2027.01.03-01"></script>
+  <script src="./js/excel-export.js?v=2027.01.03-01"></script>
+  <script src="./js/app.js?v=2027.01.03-01"></script>
 </body>
 </html>

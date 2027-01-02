@@ -1,5 +1,5 @@
 {
-  "version": "2027.01.02-02",
-  "updatedAt": "2027-01-02T20:22:00+07:00",
-  "notes": "Rút gọn Đợt 3 Cloud: bỏ thông tin PL/Annex thừa, tìm kiếm đa từ khóa không dấu, bảng 5 cột không kéo ngang, checkbox nhanh Đã check, chi tiết từng món thu gọn/mở rộng, nhắc chụp ảnh gần + bao trọn, check version 30s"
+  "version": "2027.01.03-01",
+  "updatedAt": "2027-01-03T00:05:00+07:00",
+  "notes": "Vào trong chi tiết mới đánh check (gộp bảng 5 cột + check từng món làm 1); chỉ ghi Cloud khi bấm Xác nhận; mở quyền edit/reset có xác nhận; nút Lưu & Chụp thêm (upload nền nhanh); khung placeholder ảnh cố định chống giật scroll"
 }
