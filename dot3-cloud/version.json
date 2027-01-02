@@ -1,0 +1,5 @@
+{
+  "version": "2027.01.02-01",
+  "updatedAt": "2027-01-02T19:22:00+07:00",
+  "notes": "Khởi tạo dự án Đợt 3 Cloud (đăng nhập Google + đồng bộ Firestore + Mutex + chụp ảnh + xuất Excel y hệt Đợt 2, dữ liệu 641 Box Đợt 3 LOT 5)"
+}

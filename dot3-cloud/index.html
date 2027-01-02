@@ -1,0 +1,1010 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Tool Kiểm Kho Đợt 3 (Cloud Sync) - FTEL HCM</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Offline local html5-qrcode with CDN fallback -->
+  <script src="../html5-qrcode.min.js"></script>
+  <script>
+    if (typeof Html5Qrcode === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"><\/script>');
+    }
+  </script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      body { font-size: 11pt; color: black; background: white; }
+      .page-break { page-break-after: always; }
+    }
+    .print-only { display: none; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Scanner laser animation */
+    @keyframes scanLine {
+      0% { top: 5%; }
+      50% { top: 85%; }
+      100% { top: 5%; }
+    }
+    .laser-line {
+      position: absolute;
+      left: 5%;
+      width: 90%;
+      height: 2px;
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444, 0 0 16px #ef4444;
+      animation: scanLine 2s infinite linear;
+    }
+    /* iOS video tag fix */
+    video {
+      object-fit: cover !important;
+      border-radius: 0.75rem;
+    }
+    #reader video {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: cover !important;
+    }
+    #reader__scan_region > img,
+    #reader__shaded_region {
+      display: none !important;
+    }
+
+    /* Tactile button feedback (Desktop & iOS/Android touch) */
+    button, [role="button"], .btn-tactile {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.1s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.12s ease, filter 0.12s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+    button:active:not(:disabled), [role="button"]:active:not(:disabled), .btn-tactile:active:not(:disabled) {
+      transform: scale(0.95);
+      filter: brightness(0.92);
+    }
+    button:disabled {
+      cursor: not-allowed;
+    }
+
+    /* Sticky control bar pinned effect */
+    #stickyControlBar {
+      transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+    }
+    #stickyControlBar.is-stuck {
+      background-color: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-color: #93c5fd;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.14), 0 4px 10px -4px rgba(59, 130, 246, 0.15);
+    }
+    #stickyControlBar.is-stuck .sticky-compact-pad {
+      padding-top: 0.45rem;
+      padding-bottom: 0.45rem;
+    }
+
+    /* Global top progress bar */
+    @keyframes progressIndeterminate {
+      0% { transform: translateX(-100%) scaleX(0.35); }
+      50% { transform: translateX(30%) scaleX(0.6); }
+      100% { transform: translateX(120%) scaleX(0.35); }
+    }
+    .progress-bar-indeterminate {
+      animation: progressIndeterminate 1.2s infinite ease-in-out;
+      transform-origin: left center;
+    }
+  </style>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+  <!-- Firebase v10 Compat SDK (Auth + Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body ontouchstart="" class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans select-none">
+
+  <!-- Auth Gate Overlay (Firebase Email + Password) -->
+  <div id="authGateOverlay" class="fixed inset-0 bg-slate-950/95 backdrop-blur-sm z-[9999] flex items-center justify-center p-4 no-print">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 p-6">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg shadow">
+          <i class="fa-solid fa-cloud-arrow-up"></i>
+        </div>
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Đăng Nhập Kiểm Kho Cloud</h2>
+          <p class="text-[11px] text-slate-500">Xác thực Email · Đồng bộ &amp; Khóa Mutex Real-time</p>
+        </div>
+      </div>
+
+      <div id="firebaseNotConfiguredBox" class="hidden mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 space-y-2">
+        <div class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-amber-600"></i> Chưa gắn cấu hình Firebase</div>
+        <p class="text-[11px]">Dán JSON <code>firebaseConfig</code> (từ Firebase Console) vào đây để kết nối Cloud ngay:</p>
+        <textarea id="firebaseConfigInput" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'
+                  class="w-full p-2 text-[11px] font-mono bg-white border border-amber-300 rounded-lg focus:outline-none"></textarea>
+        <button type="button" onclick="saveRuntimeFirebaseConfig()" class="w-full py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs">
+          Lưu Cấu Hình &amp; Kết Nối
+        </button>
+      </div>
+
+      <!-- Loading Splash khi đang kiểm tra phiên đăng nhập -->
+      <div id="authLoadingBox" class="py-6 flex flex-col items-center justify-center text-center space-y-3">
+        <div class="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center text-2xl shadow-sm">
+          <i class="fa-solid fa-spinner fa-spin"></i>
+        </div>
+        <div>
+          <p id="authLoadingText" class="text-sm font-bold text-slate-800">Đang kiểm tra đăng nhập...</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Đồng bộ phiên làm việc Cloud</p>
+        </div>
+      </div>
+
+      <form id="authLoginForm" onsubmit="return handleAuthLogin(event)" class="space-y-3 hidden">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+          <input id="authUser" type="email" required autocomplete="email" placeholder="ten@fpt.com..."
+                 class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu</label>
+          <div class="relative">
+            <input id="authPass" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu..."
+                   class="w-full px-3 py-2 pr-9 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button type="button" onclick="const p=document.getElementById('authPass');p.type=p.type==='password'?'text':'password'"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+        <div id="authError" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+        <button id="authSubmitBtn" type="submit"
+                class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-lg shadow transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-lock-open"></i><span>Đăng Nhập Cloud</span>
+        </button>
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="flex-shrink mx-2 text-[11px] text-slate-400 font-medium">hoặc</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
+        <button id="googleSignInBtn" type="button" onclick="handleGoogleLogin()"
+                class="w-full py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-sm rounded-lg shadow-sm transition flex items-center justify-center gap-2">
+          <i class="fa-brands fa-google text-rose-500"></i><span>Đăng nhập bằng Google</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Header 1 hàng duy nhất trên mọi thiết bị + Menu sổ xuống cho mobile -->
+  <div id="topStickyHeaderWrap" class="sticky top-0 z-40 no-print">
+    <header class="bg-slate-900 text-white border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-2.5 py-1.5 sm:px-5 flex items-center justify-between gap-2 flex-nowrap">
+        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+          <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
+          <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">ĐỒNG KIỂM ĐỢT 3 <span class="hidden sm:inline">· CLOUD</span></h1>
+          <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0" title="Phiên bản đang chạy">v2027.01.02-01</span>
+          <span id="cloudStatusBadge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
+            <i class="fa-solid fa-cloud"></i> Offline
+          </span>
+          <span id="userRoleBadge" class="hidden lg:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-900/60 text-blue-200 border border-blue-700 max-w-[220px] truncate"></span>
+        </div>
+
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div class="flex items-center bg-slate-800 rounded-lg border border-slate-700">
+            <button id="btnUndo" onclick="undo()" disabled class="w-7 h-7 sm:w-8 sm:h-8 text-slate-300 hover:text-white disabled:opacity-30 rounded-l-lg text-xs flex items-center justify-center transition" title="Hoàn tác (Undo)">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+            <div class="w-[1px] h-4 bg-slate-700"></div>
+            <button id="btnRedo" onclick="redo()" disabled class="w-7 h-7 sm:w-8 sm:h-8 text-slate-300 hover:text-white disabled:opacity-30 rounded-r-lg text-xs flex items-center justify-center transition" title="Làm lại (Redo)">
+              <i class="fa-solid fa-rotate-right"></i>
+            </button>
+          </div>
+
+          <!-- Desktop actions -->
+          <div class="hidden sm:flex items-center gap-1.5">
+            <button id="btnUserMgmt" onclick="openUserMgmtModal()" class="hidden relative w-8 h-8 bg-slate-800 hover:bg-indigo-700 border border-slate-700 text-indigo-300 hover:text-white rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Quản lý Phân quyền User">
+              <i class="fa-solid fa-users-gear"></i>
+              <span id="pendingUsersBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
+            </button>
+            <button onclick="openExportModal()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Xuất Báo Cáo / Excel">
+              <i class="fa-solid fa-file-export"></i>
+            </button>
+            <button onclick="openResetModal()" class="w-8 h-8 bg-slate-800 hover:bg-rose-700 border border-slate-700 text-slate-300 hover:text-white rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Đặt lại kiểm đếm">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+            <button onclick="logoutAuth()" class="w-8 h-8 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white rounded-lg text-sm flex items-center justify-center transition active:scale-95" title="Đăng xuất / Khóa"><i class="fa-solid fa-right-from-bracket"></i></button>
+          </div>
+
+          <!-- Mobile dropdown menu -->
+          <div class="relative sm:hidden" id="mobileHeaderMenuWrap">
+            <button id="btnMobileHeaderMenu" type="button" onclick="toggleMobileHeaderMenu(event)" class="relative w-8 h-7 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg text-xs flex items-center justify-center transition active:scale-95" title="Menu chức năng">
+              <i class="fa-solid fa-bars"></i>
+              <span id="pendingUsersBadgeMobileDot" class="hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-slate-900"></span>
+            </button>
+            <div id="mobileHeaderMenu" class="hidden absolute right-0 mt-2 w-60 bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-xs">
+              <div class="px-3 py-2 border-b border-slate-100 bg-slate-50/80 rounded-t-xl space-y-1">
+                <div id="mobileMenuUserInfo" class="font-bold text-slate-800 truncate">Chưa đăng nhập</div>
+                <div class="flex items-center justify-between text-[10px]">
+                  <span id="mobileMenuCloudInfo" class="text-emerald-700 font-semibold">● Cloud Live</span>
+                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2027.01.02-01</span>
+                </div>
+              </div>
+              <button id="btnUserMgmtMobile" type="button" onclick="closeMobileHeaderMenu(); openUserMgmtModal();" class="hidden w-full text-left px-3 py-2.5 hover:bg-indigo-50 text-indigo-700 font-semibold flex items-center justify-between">
+                <span><i class="fa-solid fa-users-gear w-4 mr-1.5"></i>Quản lý Phân quyền</span>
+                <span id="pendingUsersBadgeMobile" class="hidden px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-black">0</span>
+              </button>
+              <button type="button" onclick="closeMobileHeaderMenu(); openExportModal();" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 text-slate-700 font-medium flex items-center">
+                <i class="fa-solid fa-file-export w-4 mr-1.5 text-blue-600"></i>Xuất Báo Cáo / Excel
+              </button>
+              <button type="button" onclick="closeMobileHeaderMenu(); openResetModal();" class="w-full text-left px-3 py-2.5 hover:bg-rose-50 text-rose-700 font-medium flex items-center">
+                <i class="fa-solid fa-trash-can w-4 mr-1.5"></i>Đặt lại kiểm đếm
+              </button>
+              <div class="my-1 border-t border-slate-100"></div>
+              <button type="button" onclick="closeMobileHeaderMenu(); logoutAuth();" class="w-full text-left px-3 py-2.5 hover:bg-slate-50 text-slate-600 font-medium flex items-center">
+                <i class="fa-solid fa-right-from-bracket w-4 mr-1.5"></i>Đăng xuất / Khóa
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Banner thông báo có phiên bản mới -->
+    <div id="appUpdateBanner" class="hidden bg-amber-50 border-b border-amber-300 text-amber-950 px-3 py-2 shadow-sm">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0">
+            <i class="fa-solid fa-arrows-rotate text-[10px]"></i>
+          </span>
+          <span id="appUpdateText" class="font-semibold truncate">Đã có phiên bản tool mới. Bấm tải lại để cập nhật!</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="reloadToLatestVersion()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-sm transition active:scale-95">
+            <i class="fa-solid fa-rotate-right"></i><span>Tải lại trang</span>
+          </button>
+          <button type="button" onclick="dismissUpdateBanner()" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-800 font-medium text-[11px] transition">
+            Để sau
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thanh tiến trình toàn cục & Pill trạng thái đang xử lý -->
+  <div id="globalProgressWrap" class="fixed top-[45px] inset-x-0 z-40 hidden pointer-events-none no-print">
+    <div class="h-1 w-full bg-blue-100 overflow-hidden">
+      <div class="h-full w-full bg-blue-600 progress-bar-indeterminate"></div>
+    </div>
+    <div class="max-w-7xl mx-auto px-3 flex justify-end mt-1">
+      <span id="globalBusyText" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 text-white text-[11px] font-bold shadow-lg border border-slate-700">
+        <i class="fa-solid fa-spinner fa-spin text-blue-400"></i>
+        <span>Đang xử lý...</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toastNotification" class="fixed top-14 right-3 left-3 sm:left-auto sm:w-96 z-50 transform transition-all duration-300 translate-y-[-120px] opacity-0 pointer-events-none no-print">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-slate-700" id="toastBox">
+      <div id="toastIcon" class="w-9 h-9 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-base font-bold shrink-0">
+        <i class="fa-solid fa-check"></i>
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="font-bold text-xs" id="toastTitle">Đã tìm thấy kiện</p>
+        <p class="text-[11px] text-slate-300 truncate" id="toastMsg">Chi tiết kiện hàng</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-2.5 py-2.5 sm:px-5 flex-1 w-full no-print space-y-2.5">
+
+    <!-- Sentinel để nhận biết khi thanh điều khiển bắt đầu dính (sticky) -->
+    <div id="stickySentinel" class="h-px w-full -mb-2.5 pointer-events-none"></div>
+
+    <!-- Thanh Quét Live + Tìm kiếm + Lọc Trạm/Trạng thái: tự động dính gọn dưới Header khi cuộn -->
+    <div id="stickyControlBar" class="sticky top-[46px] z-20 bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-200">
+      <!-- Phần 1: Ô tìm kiếm + Nút Quét Live -->
+      <div class="p-2.5 sticky-compact-pad flex gap-2">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input type="text" id="searchInput" oninput="debouncedRenderCases(150)"
+                 placeholder="Quét / nhập Box Name, Case #, SN vật tư, Model..."
+                 class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white rounded-lg text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:text-xs focus:outline-none transition">
+          <button onclick="clearSearch()" id="btnClearSearch" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 bg-slate-200 hover:bg-slate-300 text-slate-600 rounded-full flex items-center justify-center">
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+
+        <button type="button" onclick="openScannerModal()"
+                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm shrink-0"
+                title="Bật camera Quét Live">
+          <i class="fa-solid fa-barcode"></i>
+          <span>Quét Live</span>
+        </button>
+      </div>
+
+      <!-- Phần 2: Lọc theo Trạm / Trạng thái (luôn cố định cùng thanh quét khi cuộn) -->
+      <div class="px-2.5 py-1.5 flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-slate-50/70 rounded-b-xl">
+        <div class="relative flex-1 min-w-[150px]" id="siteDropdownWrap">
+          <input type="hidden" id="siteFilter" value="ALL">
+          <button id="siteFilterBtn" type="button" onclick="toggleCustomDropdown('siteFilterMenu', event)" class="w-full px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center justify-between gap-1.5">
+            <span id="siteFilterLabel" class="truncate">Tất cả Trạm / Site</span>
+            <i id="siteFilterChevron" class="fa-solid fa-chevron-down text-[9px] text-slate-400 shrink-0"></i>
+          </button>
+          <div id="siteFilterMenu" onclick="event.stopPropagation()" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-xl max-h-72 overflow-y-auto z-50 pb-1 text-[11px]">
+            <!-- Dynamic options -->
+          </div>
+        </div>
+
+        <div class="relative shrink-0" id="statusDropdownWrap">
+          <input type="hidden" id="statusFilter" value="ALL">
+          <button id="statusFilterBtn" type="button" onclick="toggleCustomDropdown('statusFilterMenu', event)" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 rounded-md text-[11px] font-medium text-slate-700 flex items-center gap-2">
+            <span id="statusFilterLabel">Mọi trạng thái</span>
+            <i id="statusFilterChevron" class="fa-solid fa-chevron-down text-[9px] text-slate-400"></i>
+          </button>
+          <div id="statusFilterMenu" class="hidden absolute right-0 sm:left-0 mt-1 w-36 bg-white border border-slate-200 rounded-lg shadow-xl z-40 py-1 text-[11px]">
+            <button type="button" onclick="selectStatusOption('ALL', 'Mọi trạng thái')" data-val="ALL" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-blue-700 bg-blue-50 font-semibold"><span>Mọi trạng thái</span><i class="fa-solid fa-check text-[9px]"></i></button>
+            <button type="button" onclick="selectStatusOption('MISSING', 'Chưa check')" data-val="MISSING" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-slate-700"><span>Chưa check</span></button>
+            <button type="button" onclick="selectStatusOption('OK', 'Đã check đủ')" data-val="OK" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-slate-700"><span>Đã check đủ</span></button>
+            <button type="button" onclick="selectStatusOption('ISSUE', 'Có sai khác')" data-val="ISSUE" class="status-opt w-full text-left px-2.5 py-1.5 hover:bg-slate-50 flex items-center justify-between text-slate-700"><span>Có sai khác</span></button>
+          </div>
+        </div>
+
+        <span id="filteredCountBadge" class="text-[11px] font-mono font-bold text-blue-700 px-1.5"></span>
+        <button id="btnResetFilters" onclick="resetAllFilters()" title="Xóa toàn bộ bộ lọc" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-md text-[11px] font-medium shrink-0">
+          <i class="fa-solid fa-filter-circle-xmark mr-1"></i>Xóa lọc
+        </button>
+        <button id="btnScrollTopQuick" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Cuộn lên đầu" class="hidden px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-md text-[11px] font-bold shrink-0">
+          <i class="fa-solid fa-arrow-up"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Card Tiến độ kiểm kê & Lọc Lô (cuộn tự nhiên theo trang) -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm px-2.5 py-2 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="grid grid-cols-4 gap-1.5 flex-1 min-w-[260px]">
+          <div class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-center">
+            <div class="text-[10px] text-slate-500 font-medium">Tổng kiện</div>
+            <div class="text-sm font-black font-mono text-slate-800" id="statTotal">0</div>
+          </div>
+          <div class="bg-emerald-50/70 border border-emerald-200 rounded-lg px-2 py-1 text-center">
+            <div class="text-[10px] text-emerald-700 font-medium">Đã check đủ</div>
+            <div class="text-sm font-black font-mono text-emerald-700"><span id="statChecked">0</span> <span class="text-[10px] font-semibold" id="statCheckedPct">0%</span></div>
+          </div>
+          <div class="bg-amber-50/70 border border-amber-200 rounded-lg px-2 py-1 text-center">
+            <div class="text-[10px] text-amber-700 font-medium">Có sai khác</div>
+            <div class="text-sm font-black font-mono text-amber-700" id="statIssue">0</div>
+          </div>
+          <div class="bg-rose-50/70 border border-rose-200 rounded-lg px-2 py-1 text-center">
+            <div class="text-[10px] text-rose-700 font-medium">Chưa check</div>
+            <div class="text-sm font-black font-mono text-rose-700" id="statMissing">0</div>
+          </div>
+        </div>
+
+        <div id="categoryFilterBar" class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-[11px] font-semibold text-slate-500">Lọc lô:</span>
+          <button onclick="setFilterCategory('IP')" id="btnCatIP" class="hidden px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-[11px] font-bold text-blue-800 flex items-center gap-1">
+            <span>IP</span>
+            <span class="font-mono" id="badgeIP">0/0</span>
+            <span class="hidden"><span id="barIP" style="width:0%"></span></span>
+          </button>
+          <button onclick="setFilterCategory('POWER')" id="btnCatPower" class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-800 flex items-center gap-1">
+            <span>Power</span>
+            <span class="font-mono" id="badgePower">0/0</span>
+            <span class="hidden"><span id="barPower" style="width:0%"></span></span>
+          </button>
+          <button onclick="setFilterCategory('WDM')" id="btnCatWDM" class="hidden px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-bold text-indigo-800 flex items-center gap-1">
+            <span>WDM</span>
+            <span class="font-mono" id="badgeWDM">0/0</span>
+            <span class="hidden"><span id="barWDM" style="width:0%"></span></span>
+          </button>
+          <button onclick="toggleAllCategory()" id="btnViewAllCats" class="hidden px-2.5 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold">
+            Tất cả (0)
+          </button>
+          <span id="activeFilterBadge" class="hidden"></span>
+        </div>
+
+        <div id="adminQuickFilterBar" class="hidden flex items-center gap-1.5 flex-wrap pt-1.5 mt-1.5 border-t border-slate-100">
+          <span class="text-[11px] font-bold text-indigo-700"><i class="fa-solid fa-shield-halved mr-1"></i>Lọc nhanh Admin:</span>
+          <button type="button" onclick="toggleAdminQuickFilter('HAS_PHOTO')" id="btnAdminHasPhoto"
+                  class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-[11px] font-bold text-indigo-800 flex items-center gap-1">
+            <i class="fa-solid fa-camera text-[10px]"></i>
+            <span>Có ảnh</span>
+            <span class="font-mono" id="badgeAdminPhoto">(0)</span>
+          </button>
+          <button type="button" onclick="toggleAdminQuickFilter('NO_PHOTO')" id="btnAdminNoPhoto"
+                  class="px-2.5 py-1 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 text-[11px] font-bold text-amber-800 flex items-center gap-1">
+            <i class="fa-solid fa-image text-[10px]"></i>
+            <span>Không có ảnh</span>
+            <span class="font-mono" id="badgeAdminNoPhoto">(0)</span>
+          </button>
+          <button type="button" onclick="toggleAdminQuickFilter('OUT_ANNEX')" id="btnAdminOutAnnex"
+                  class="px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50/70 hover:bg-purple-100 text-[11px] font-bold text-purple-800 flex items-center gap-1">
+            <i class="fa-solid fa-tag text-[10px]"></i>
+            <span>Ngoài Annex</span>
+            <span class="font-mono" id="badgeAdminOutAnnex">(0)</span>
+          </button>
+          <button type="button" onclick="toggleAdminQuickFilter('UNCHECKED_PARTS')" id="btnAdminUncheckedParts"
+                  class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-[11px] font-bold text-rose-800 flex items-center gap-1">
+            <i class="fa-solid fa-list-check text-[10px]"></i>
+            <span>Sót check món con</span>
+            <span class="font-mono" id="badgeAdminUncheckedParts">(0)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Thông báo Admin khi có nhân sự mới chờ cấp quyền -->
+    <div id="adminPendingBanner" onclick="openUserMgmtModal()" class="hidden cursor-pointer bg-rose-50 hover:bg-rose-100 border border-rose-300 rounded-xl px-3 py-2 text-xs text-rose-900 flex items-center justify-between gap-2 shadow-sm no-print">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shrink-0 animate-pulse"><i class="fa-solid fa-user-clock text-[11px]"></i></span>
+        <span id="adminPendingText" class="font-bold truncate">Có nhân sự mới đang chờ cấp quyền</span>
+      </div>
+      <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold shrink-0">Cấp quyền ngay</span>
+    </div>
+
+    <!-- Ghi chú nguồn map dữ liệu (Nguồn HCM) -->
+    <details class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 no-print">
+      <summary class="cursor-pointer font-bold text-slate-800 flex items-center justify-between gap-2 select-none">
+        <span><i class="fa-solid fa-circle-info text-blue-600 mr-1.5"></i>Nguồn dữ liệu chuẩn Đợt 3 — LOT 5 (15DEC HCM): 641 Box (517 Power + 124 IP) · 8,474 SN + 1,115 tồn kho</span>
+        <span class="text-[11px] font-semibold text-blue-700">Xem chi tiết map file</span>
+      </summary>
+      <div class="mt-2 pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] leading-relaxed">
+        <div>• <b>SL, Part, Box, SN (Chính):</b> Packing List <code class="bg-white px-1 rounded border">SDPA0013H</code> (482) + <code class="bg-white px-1 rounded border">SDPA2353H</code> (5) — chỉ đếm dòng cha.</div>
+        <div>• <b>Trong / Ngoài Annex (Chính):</b> <code class="bg-white px-1 rounded border">ANNEX_2DEC_POWER_H04_FINAL_CAP_NHAT_LL.xlsx</code> (sheet HỒ CHÍ MINH).</div>
+        <div>• <b>Tên Site (420 rõ · 67 chưa rõ):</b> Ưu tiên <code class="bg-white px-1 rounded border">TRA CUU KIEN</code> (347) → <code class="bg-white px-1 rounded border">PL NOTE</code> (70) → <code class="bg-white px-1 rounded border">Map R5_xxx</code> (3).</div>
+        <div>• <b>PL BBNT (<code class="bg-white px-1 rounded border">PL BBNT_POWER_FTEL_SN 02DEC.xlsx</code>):</b> Chỉ làm <b>tham khảo</b> (thiếu 128 thùng &amp; cắt 50% SL).</div>
+      </div>
+    </details>
+
+    <!-- Case List Cards -->
+    <div class="space-y-2.5" id="caseListContainer">
+      <!-- Dynamic Case Cards will be injected here -->
+    </div>
+
+  </main>
+
+  <!-- CAMERA SCANNER MODAL -->
+  <div id="scannerModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[90] flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[92vh]">
+      <!-- Modal Header -->
+      <div class="p-3 bg-slate-800 text-white flex items-center justify-between border-b border-slate-700">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-sm font-bold">
+            <i class="fa-solid fa-barcode"></i>
+          </span>
+          <div>
+            <h3 class="font-bold text-sm">Quét Live Camera (Barcode / QR)</h3>
+            <p class="text-[11px] text-slate-300">Đưa camera về phía mã BOX NAME hoặc PACK NUMBER</p>
+          </div>
+        </div>
+        <button onclick="closeScannerModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Scanner Viewport (Khung quét chữ nhật gọn, tối ưu quét xa không cần dí sát) -->
+      <div class="relative bg-black flex-1 flex flex-col items-center justify-center min-h-[260px] max-h-[48vh] overflow-hidden">
+        <div id="reader" class="w-full h-full"></div>
+
+        <!-- Khung nhắm chuẩn Barcode tem thùng 1D/2D (Nhỏ gọn, dễ căn từ xa) -->
+        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[72%] max-w-[260px] h-24 border-2 border-indigo-400/80 rounded-xl pointer-events-none flex flex-col justify-between p-1.5 shadow-[0_0_20px_rgba(99,102,241,0.45)]">
+          <div class="flex justify-between">
+            <span class="w-4 h-4 border-t-[3px] border-l-[3px] border-amber-300 rounded-tl-sm"></span>
+            <span class="w-4 h-4 border-t-[3px] border-r-[3px] border-amber-300 rounded-tr-sm"></span>
+          </div>
+          <!-- Laser scanning line -->
+          <div class="laser-line"></div>
+          <div class="flex justify-between">
+            <span class="w-4 h-4 border-b-[3px] border-l-[3px] border-amber-300 rounded-bl-sm"></span>
+            <span class="w-4 h-4 border-b-[3px] border-r-[3px] border-amber-300 rounded-br-sm"></span>
+          </div>
+        </div>
+
+        <!-- Tag thông báo tốc độ quét phần cứng -->
+        <div class="absolute top-3 inset-x-3 flex justify-between items-center pointer-events-none">
+          <span id="barcodeEngineBadge" class="bg-indigo-600/90 backdrop-blur-md text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow border border-indigo-400/50 flex items-center gap-1">
+            <i class="fa-solid fa-bolt text-amber-300"></i> Engine: Auto Native
+          </span>
+          <span class="bg-black/60 backdrop-blur-md text-slate-300 text-[10px] px-2 py-0.5 rounded-full">
+            Giữ cách tem 25–50cm
+          </span>
+        </div>
+
+        <!-- Scanning feedback status -->
+        <div class="absolute bottom-2 inset-x-3 bg-slate-900/95 backdrop-blur-md border border-slate-700 p-2 rounded-xl text-center text-xs text-white shadow-xl" id="scannerStatus">
+          <i class="fa-solid fa-arrows-rotate fa-spin mr-1 text-indigo-400"></i> Đang hướng camera vào mã tem thùng...
+        </div>
+      </div>
+
+      <!-- Scanner Controls Footer (Đèn Flash + Zoom quét xa + Chụp Ảnh Tem) -->
+      <div class="p-3 bg-slate-800 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Nút bật/tắt đèn pin soi tem trong tối -->
+          <button id="btnTorch" onclick="toggleTorch()" type="button" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-amber-300 rounded-xl font-bold flex items-center gap-1.5 transition active:scale-95 shadow">
+            <i class="fa-solid fa-lightbulb"></i>
+            <span id="torchLabel">Bật Đèn Flash</span>
+          </button>
+
+          <!-- Nút Zoom nhanh để quét từ xa không cần đưa sát -->
+          <div id="zoomControls" class="hidden items-center bg-slate-700/80 rounded-xl p-0.5 border border-slate-600">
+            <button type="button" data-zoom="1" onclick="setScannerZoom(1)" class="zoom-btn px-2 py-1.5 rounded-lg font-bold text-slate-200 hover:bg-slate-600 transition">1x</button>
+            <button type="button" data-zoom="1.8" onclick="setScannerZoom(1.8)" class="zoom-btn px-2 py-1.5 rounded-lg font-bold text-slate-200 hover:bg-slate-600 transition">1.8x</button>
+            <button type="button" data-zoom="2.5" onclick="setScannerZoom(2.5)" class="zoom-btn px-2 py-1.5 rounded-lg font-bold text-slate-200 hover:bg-slate-600 transition">2.5x</button>
+          </div>
+
+        </div>
+
+        <button onclick="closeScannerModal()" class="px-4 py-2 bg-slate-700 hover:bg-rose-700 text-white rounded-xl font-bold transition">
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  
+  
+  <!-- SAFE RESET CONFIRMATION MODAL (CHỐNG BẤM NHẦM XÓA KẾT QUẢ) -->
+  <div id="resetModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+      <div class="p-4 bg-rose-600 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-rose-700 flex items-center justify-center text-sm font-bold">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+          </span>
+          <div>
+            <h3 class="font-bold text-sm">Xác Nhận Đặt Lại (Reset)</h3>
+            <p class="text-[11px] text-rose-100">Cảnh báo xóa sạch kết quả kiểm đếm</p>
+          </div>
+        </div>
+        <button onclick="closeResetModal()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-4 text-xs text-slate-700 space-y-2.5">
+        <p class="font-semibold text-rose-700">⚠️ Bạn đang chuẩn bị xóa toàn bộ kết quả kiểm đếm đã lưu trên máy!</p>
+        <p class="text-slate-600 leading-relaxed">
+          Mọi kết quả kiểm <b>[ĐẠT]</b>, <b>[BẤT THƯỜNG]</b> và các ghi chú thực địa của 641 kiện hàng Đợt 3 sẽ bị xóa hoàn toàn về trạng thái <b>[CHƯA KIỂM]</b>.
+        </p>
+        <label id="resetCloudWrap" class="flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-[11px] text-amber-950 cursor-pointer">
+          <input type="checkbox" id="resetCloudCheckbox" class="mt-0.5 rounded border-amber-400 text-rose-600 focus:ring-rose-500">
+          <span><b>Xóa sạch dữ liệu test trên Cloud (Admin):</b> Xóa toàn bộ check trên Firestore, toàn bộ ảnh đã chụp và gửi lệnh xóa dữ liệu về Google Sheet.</span>
+        </label>
+        <p class="text-[11px] text-slate-500 italic bg-slate-50 p-2 rounded-lg border border-slate-200">
+          💡 Mẹo: Bạn có thể bấm <b>"Xuất Báo Cáo"</b> tải file Excel lưu lại trước khi thực hiện reset nếu cần.
+        </p>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button onclick="closeResetModal()" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold transition">
+          Hủy Bỏ
+        </button>
+        <button onclick="confirmResetChecklist()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-trash-can"></i> Đồng Ý Xóa
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORT OPTIONS MODAL -->
+  <div id="exportModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+      <div class="p-4 bg-gradient-to-r from-slate-900 to-indigo-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-sm font-bold">
+            <i class="fa-solid fa-file-export"></i>
+          </span>
+          <div>
+            <h3 class="font-bold text-sm">Xuất Kết Quả Đồng Kiểm</h3>
+            <p class="text-[11px] text-slate-300">Tùy chọn tải file Excel hoặc In biên bản bàn giao</p>
+          </div>
+        </div>
+        <button onclick="closeExportModal()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-3">
+        <!-- Option 0: Form PL Gốc Chỉ Power -->
+        <button onclick="exportPowerOriginalExcel(); closeExportModal();" class="w-full p-3.5 rounded-xl border-2 border-amber-300 bg-amber-50/70 hover:bg-amber-100/70 transition flex items-center gap-3.5 text-left group shadow-sm">
+          <div class="w-11 h-11 rounded-xl bg-amber-600 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition shadow-sm">
+            <i class="fa-solid fa-bolt"></i>
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-1.5">
+              Xuất Form PL Gốc (Chỉ Power + Ảnh)
+              <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded-md font-bold">Mới</span>
+            </h4>
+            <p class="text-xs text-slate-600 mt-0.5">Đúng cột <b>HỒ CHÍ MINH (A..P) &amp; TRA CUU KIEN</b>, loại IP/DWDM, điền kết quả kiểm &amp; nhúng ảnh từ cột Q</p>
+          </div>
+        </button>
+
+        <!-- Option: Đồng bộ Google Sheet Power -->
+        <button onclick="syncAllPowerToGoogleSheet();" class="w-full p-3.5 rounded-xl border border-teal-200 bg-teal-50/60 hover:bg-teal-100/60 transition flex items-center gap-3.5 text-left group shadow-sm">
+          <div class="w-11 h-11 rounded-xl bg-teal-600 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition shadow-sm">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-1.5">
+              Đồng bộ lên Google Sheet (Power)
+            </h4>
+            <p class="text-xs text-slate-600 mt-0.5">Đẩy toàn bộ kết quả &amp; ảnh Lô Power đã kiểm lên Google Sheet (tự động chạy khi check)</p>
+          </div>
+        </button>
+
+        <!-- Option 1: Excel -->
+        <button onclick="exportToExcel(); closeExportModal();" class="w-full p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50 hover:bg-emerald-100/60 hover:border-emerald-300 transition flex items-center gap-3.5 text-left group shadow-sm">
+          <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition shadow-sm">
+            <i class="fa-solid fa-file-excel"></i>
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+              Xuất File Excel Tổng (Tất cả 3 Lô)
+            </h4>
+            <p class="text-xs text-slate-600 mt-0.5">Tải file Excel đầy đủ IP + Power + WDM kèm ảnh chụp thực tế</p>
+          </div>
+        </button>
+
+        <!-- Option 2: Print / PDF -->
+        <button onclick="exportReport(); closeExportModal();" class="w-full p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/50 hover:bg-indigo-100/60 hover:border-indigo-300 transition flex items-center gap-3.5 text-left group shadow-sm">
+          <div class="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition shadow-sm">
+            <i class="fa-solid fa-print"></i>
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-900 text-sm">In / Lưu PDF Biên Bản Đồng Kiểm A4</h4>
+            <p class="text-xs text-slate-600 mt-0.5">Mở hộp thoại In của iPhone / Safari để ký bàn giao trực tiếp cùng Chủ đầu tư</p>
+          </div>
+        </button>
+
+        <!-- Option 3: Copy Summary Text -->
+        <button onclick="copySummaryText(); closeExportModal();" class="w-full p-3 rounded-xl border border-slate-200 hover:bg-slate-50 transition flex items-center gap-3 text-left">
+          <div class="w-9 h-9 rounded-lg bg-slate-700 text-white flex items-center justify-center text-sm shrink-0">
+            <i class="fa-solid fa-copy"></i>
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-800 text-xs">Sao chép tóm tắt gửi Telegram / Zalo</h4>
+            <p class="text-[11px] text-slate-500">Copy nhanh số liệu kiểm đếm dạng tin nhắn</p>
+          </div>
+        </button>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <button onclick="closeExportModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs font-semibold transition">
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINT REPORT TEMPLATE -->
+  <div class="print-only max-w-4xl mx-auto p-6 bg-white text-black" id="printReportArea">
+    <div class="text-center border-b-2 border-slate-800 pb-4 mb-4">
+      <h2 class="text-xl font-bold uppercase tracking-wider">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</h2>
+      <p class="text-xs uppercase font-medium">Độc lập - Tự do - Hạnh phúc</p>
+      <div class="mt-3">
+        <h1 class="text-lg font-black uppercase text-blue-900">BIÊN BẢN BÀN GIAO & ĐỒNG KIỂM NHẬP KHO THIẾT BỊ</h1>
+        <p class="text-xs italic">(Nghiệm thu kiểm đếm ngoại quan, quy cách đóng gói và số lượng kiện nguyên đai nguyên kiện)</p>
+      </div>
+    </div>
+
+    <div class="text-xs space-y-1 mb-4">
+      <p><b>Thời gian kiểm đếm:</b> <span id="printDate">...</span></p>
+      <p><b>Địa điểm kiểm kho:</b> Kho FPT Telecom HCM / Điểm tập kết dự án</p>
+      <p><b>Căn cứ Packing List:</b> 0Y07042600100S (Nguồn & ACCU)</p>
+    </div>
+
+    <div class="mb-4">
+      <h3 class="text-xs font-bold uppercase mb-1">1. TỔNG HỢP KIỂM ĐẾM SỐ LƯỢNG KIỆN (MASTER CASES)</h3>
+      <table class="w-full text-xs border-collapse border border-slate-400">
+        <thead>
+          <tr class="bg-slate-100 font-bold">
+            <th class="border border-slate-400 p-1">Hạng mục / Lô hàng</th>
+            <th class="border border-slate-400 p-1 text-center">Tổng số kiện</th>
+            <th class="border border-slate-400 p-1 text-center">Số kiện Đủ & OK</th>
+            <th class="border border-slate-400 p-1 text-center">Số kiện Bất Thường</th>
+            <th class="border border-slate-400 p-1 text-center">Số kiện Thiếu</th>
+            <th class="border border-slate-400 p-1">Ghi chú</th>
+          </tr>
+        </thead>
+        <tbody id="printSummaryTable">
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mb-4" id="printIssueSection">
+      <h3 class="text-xs font-bold uppercase mb-1 text-red-700">2. DANH MỤC KIỆN CÓ BẤT THƯỜNG / THIẾU HÀNG (NẾU CÓ)</h3>
+      <table class="w-full text-xs border-collapse border border-slate-400">
+        <thead>
+          <tr class="bg-slate-100 font-bold">
+            <th class="border border-slate-400 p-1">Lô hàng</th>
+            <th class="border border-slate-400 p-1 text-center">Case No.</th>
+            <th class="border border-slate-400 p-1">Mã Box Name</th>
+            <th class="border border-slate-400 p-1">Pack Number</th>
+            <th class="border border-slate-400 p-1">Trạm đích</th>
+            <th class="border border-slate-400 p-1">Thiết bị bên trong</th>
+            <th class="border border-slate-400 p-1">Hiện trạng ghi nhận</th>
+          </tr>
+        </thead>
+        <tbody id="printIssueTable">
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mb-6 text-xs italic">
+      <p><b>Cam kết các bên:</b> Các bên đã kiểm tra hiện trạng thực tế ngoại quan 100% kiện hàng. Số kiện trên được giao nhận nguyên đai nguyên kiện, seal niêm phong nguyên vẹn (trừ các trường hợp ghi chú ở Mục 2). Việc mở thùng kiểm đếm chi tiết bo mạch/card bên trong sẽ được thực hiện khi chuyển đến từng trạm và lắp ráp thực tế trên site.</p>
+    </div>
+
+    <div class="grid grid-cols-3 gap-4 text-center text-xs mt-8 pt-4">
+      <div>
+        <p class="font-bold uppercase">ĐẠI DIỆN CHỦ ĐẦU TƯ</p>
+        <p class="text-[10px] italic text-slate-500">(Ký và ghi rõ họ tên)</p>
+        <div class="h-20"></div>
+      </div>
+      <div>
+        <p class="font-bold uppercase">ĐƠN VỊ VẬN CHUYỂN / GIAO NHẬN</p>
+        <p class="text-[10px] italic text-slate-500">(Ký và ghi rõ họ tên)</p>
+        <div class="h-20"></div>
+      </div>
+      <div>
+        <p class="font-bold uppercase">ĐẠI DIỆN BÊN NHẬN HÀNG (FTEL)</p>
+        <p class="text-[10px] italic text-slate-500">(Ký và ghi rõ họ tên)</p>
+        <div class="h-20"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div id="itemModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden no-print">
+    <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-2xl w-full max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <h3 class="font-bold text-sm sm:text-base truncate" id="modalTitle">Chi Tiết Kiện Hàng</h3>
+          <p class="text-xs text-slate-300 truncate" id="modalSubtitle">Danh mục vật tư chi tiết bên trong</p>
+        </div>
+        <button onclick="closeModal()" class="text-slate-300 hover:text-white w-9 h-9 flex items-center justify-center rounded-lg shrink-0">
+          <i class="fa-solid fa-xmark text-xl"></i>
+        </button>
+      </div>
+      <div class="p-3 sm:p-4 overflow-y-auto space-y-3 flex-1 text-xs sm:text-sm" id="modalContent">
+      </div>
+      <div class="p-3 bg-slate-100 border-t shrink-0">
+        <div class="grid grid-cols-1 gap-2 w-full" id="modalActionButtons"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATUS CONFIRMATION MODAL (CHỐNG BẤM NHẦM KHI KIỂM KÊ) -->
+  <div id="statusConfirmModal" onclick="if(event.target === this) closeConfirmModal()" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[60] flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col border border-slate-200">
+      <div id="confirmHeader" class="p-3.5 bg-emerald-600 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span id="confirmIcon" class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center text-sm font-bold">
+            <i class="fa-solid fa-check"></i>
+          </span>
+          <div>
+            <h3 class="font-bold text-sm" id="confirmTitle">Xác nhận Đã check</h3>
+            <p class="text-[11px] text-white/90" id="confirmSubtitle">Kiểm tra lại thông tin trước khi lưu</p>
+          </div>
+        </div>
+        <button onclick="closeConfirmModal()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-3 text-xs text-slate-700">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-black text-slate-900 text-sm" id="confirmCaseNo">CASE #1</span>
+            <span class="bg-slate-800 text-white font-mono font-bold px-1.5 py-0.5 rounded text-[11px]" id="confirmBoxName">BOX</span>
+          </div>
+          <p class="text-[11px] text-indigo-800 font-semibold" id="confirmSite"></p>
+          <p class="text-[11px] text-slate-500" id="confirmItemsSummary"></p>
+        </div>
+
+        <div id="confirmNoteSection" class="space-y-2">
+          <label class="block font-bold text-slate-800 text-[11px]" id="confirmNoteLabel">Ghi chú (tùy chọn):</label>
+          <div id="confirmQuickChips" class="flex flex-wrap gap-1.5 hidden">
+            <button type="button" onclick="appendConfirmChip('Rách seal')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-semibold">Rách seal</button>
+            <button type="button" onclick="appendConfirmChip('Móp thùng')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-semibold">Móp thùng</button>
+            <button type="button" onclick="appendConfirmChip('Thiếu phụ kiện')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-semibold">Thiếu phụ kiện</button>
+            <button type="button" onclick="appendConfirmChip('Sai mã/SN')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-semibold">Sai mã/SN</button>
+          </div>
+          <textarea id="confirmNoteInput" rows="2" placeholder="Nhập ghi chú kiểm kê..." class="w-full bg-white border border-slate-300 focus:border-indigo-500 rounded-xl p-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-100"></textarea>
+        </div>
+
+        <p id="confirmResetWarning" class="hidden text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-[11px] font-medium">
+          Kiện hàng này sẽ được chuyển về trạng thái <b>Chưa kiểm</b> và xóa ghi chú cũ (có thể Undo nếu cần).
+        </p>
+      </div>
+
+      <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition">
+          Hủy
+        </button>
+        <button type="button" id="confirmSubmitBtn" onclick="submitConfirmedStatus()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow">
+          Xác nhận lưu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- USER MANAGEMENT MODAL (ADMIN ONLY) -->
+  <div id="userMgmtModal" onclick="if(event.target === this) closeUserMgmtModal()" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[70] flex items-center justify-center p-3 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="p-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-users-gear text-indigo-400"></i>
+          <div>
+            <h3 class="font-bold text-sm">Quản lý Phân Quyền User (Google / Email)</h3>
+            <p class="text-[11px] text-slate-300">Thêm email Google để cấp quyền Admin / Kiểm kê / Chỉ xem</p>
+          </div>
+        </div>
+        <button onclick="closeUserMgmtModal()" class="text-slate-400 hover:text-white p-1 rounded-lg"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="p-4 space-y-3 overflow-y-auto flex-1 text-xs">
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+          <div class="font-bold text-blue-950 flex items-center justify-between gap-2">
+            <span><i class="fa-solid fa-sliders mr-1"></i>Phạm vi Lô Thiết bị Hiển thị (Admin)</span>
+          </div>
+          <label class="flex items-center justify-between gap-3 bg-white border border-blue-200 rounded-lg px-3 py-2 cursor-pointer">
+            <div>
+              <div class="font-bold text-slate-800">Bật thêm thiết bị IP &amp; DWDM</div>
+              <div class="text-[11px] text-slate-500">Mặc định chỉ hiển thị lô <b>Power</b>. Bật khi cần kiểm kê thêm IP / DWDM.</div>
+            </div>
+            <input id="enableIpDwdmToggle" type="checkbox" class="w-4 h-4 accent-blue-600 rounded shrink-0">
+          </label>
+          <div class="flex justify-end">
+            <button type="button" id="btnSaveCatSettings" onclick="saveCategorySettings(this)" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs">
+              Lưu phạm vi
+            </button>
+          </div>
+        </div>
+        <div class="bg-teal-50 border border-teal-200 rounded-xl p-3 space-y-2">
+          <div class="font-bold text-teal-900 flex items-center justify-between gap-2">
+            <span><i class="fa-solid fa-table mr-1"></i>Link Apps Script Đồng Bộ Google Sheet (Power)</span>
+            <a href="https://docs.google.com/spreadsheets/d/1FliaJiN3gRUUtjDnd9vtN5SYKImh6YQKrX5WYUHhZZI/edit" target="_blank" class="text-[11px] text-teal-700 underline">Mở Sheet</a>
+          </div>
+          <div class="flex gap-2">
+            <input id="gsWebhookInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+                   class="flex-1 px-2.5 py-1.5 bg-white border border-teal-300 rounded-lg text-xs font-mono focus:outline-none">
+            <button type="button" onclick="saveGoogleSheetWebhook(this)" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-lg text-xs shrink-0">Lưu</button>
+          </div>
+        </div>
+        <form onsubmit="return handleAddUserRole(event)" class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="font-bold text-slate-800">Thêm / Cập nhật tài khoản</div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="newUserEmail" type="email" required placeholder="vd: nhanvien@gmail.com"
+                   class="flex-1 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <select id="newUserRole" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold">
+              <option value="checker">Kiểm kê (checker)</option>
+              <option value="admin">Admin (admin)</option>
+              <option value="viewer">Chỉ xem (viewer)</option>
+            </select>
+            <button type="submit" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs shrink-0">
+              <i class="fa-solid fa-plus mr-1"></i>Lưu
+            </button>
+          </div>
+        </form>
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-600 text-[10px] uppercase">
+              <tr>
+                <th class="px-3 py-2">Email</th>
+                <th class="px-3 py-2 w-28">Quyền</th>
+                <th class="px-3 py-2 w-14 text-right">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="userMgmtList" class="divide-y divide-slate-200 bg-white">
+              <tr><td colspan="3" class="px-3 py-4 text-center text-slate-400">Đang tải...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PENDING APPROVAL OVERLAY (Khóa xem dữ liệu khi chưa được Admin cấp quyền) -->
+  <div id="pendingApprovalOverlay" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[95] flex items-center justify-center p-4 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 text-center space-y-3 border border-slate-200">
+      <div class="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-xl">
+        <i class="fa-solid fa-user-lock"></i>
+      </div>
+      <h2 class="text-base font-extrabold text-slate-900">Tài khoản đang chờ cấp quyền</h2>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Tài khoản <b id="pendingUserEmailText" class="font-mono text-slate-900">—</b> vừa đăng nhập thành công nhưng <b>chưa được Admin phân quyền</b> nên chưa thể xem hoặc kiểm kê dữ liệu.
+      </p>
+      <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+        <i class="fa-solid fa-circle-info mr-1"></i>Hệ thống đã tự đưa email của bạn vào danh sách chờ và báo cho Admin. Khi Admin cấp quyền, màn hình này sẽ <b>tự động mở khóa</b>.
+      </div>
+      <div class="flex items-center justify-center gap-2 pt-1">
+        <button type="button" onclick="location.reload()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold">
+          <i class="fa-solid fa-rotate mr-1"></i>Kiểm tra lại quyền
+        </button>
+        <button type="button" onclick="logoutAuth()" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-semibold">
+          <i class="fa-solid fa-right-from-bracket mr-1"></i>Đăng xuất
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHOTO LIGHTBOX PREVIEW MODAL -->
+  <div id="photoPreviewModal" onclick="this.classList.add('hidden')" class="fixed inset-0 bg-black/90 z-[80] flex items-center justify-center p-4 hidden no-print">
+    <img id="photoPreviewImg" src="" alt="Preview" class="max-w-full max-h-[90vh] rounded-xl shadow-2xl object-contain">
+    <button onclick="document.getElementById('photoPreviewModal').classList.add('hidden')" class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center text-lg hover:bg-white/30">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- PHOTO TIMESTAMP WATERMARK EDITOR MODAL -->
+  <div id="photoStampModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-[85] flex items-center justify-center p-2 sm:p-4 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[95vh]">
+      <div class="px-3.5 py-2.5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="min-w-0">
+          <h3 class="font-bold text-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-stamp text-amber-400"></i>
+            <span>Đóng dấu Timestamp &amp; Lưu ảnh</span>
+          </h3>
+          <p id="stampModalSub" class="text-[11px] text-slate-300 truncate">Kéo khung chữ để đổi vị trí · mặc định góc dưới trái</p>
+        </div>
+        <button type="button" onclick="closePhotoStampModal()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-white">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="p-3 bg-slate-950 flex items-center justify-center overflow-hidden">
+        <div id="stampStage" class="relative inline-block max-w-full max-h-[52vh] select-none touch-none overflow-hidden rounded-lg bg-black">
+          <img id="stampPreviewImg" src="" alt="Stamp Preview" class="max-w-full max-h-[52vh] block pointer-events-none select-none">
+          <div id="stampOverlay"
+               class="absolute cursor-move select-none rounded px-2 py-1.5 text-white shadow-lg border border-white/25"
+               style="background:rgba(15,23,42,0.78); left:2%; bottom:2%; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; line-height:1.3; max-width:78%;">
+            <div id="stampTagLine" class="font-bold text-emerald-300 whitespace-normal break-words"></div>
+            <div id="stampLine1" class="font-bold text-amber-300 whitespace-normal break-words">BOX: —</div>
+            <div id="stampLine2" class="text-white/95 whitespace-normal break-words">—</div>
+            <div id="stampLine3" class="text-sky-200 whitespace-normal break-words hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 space-y-2.5 bg-slate-50 border-t border-slate-200 text-xs">
+        <div>
+          <input type="text" id="stampNoteInput" oninput="updateStampPreviewText()"
+                 placeholder="Ghi chú thêm trên ảnh (tuỳ chọn: vd Móp thùng, thiếu 1 sợi...)"
+                 class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-1">
+            <span class="text-[11px] font-semibold text-slate-600 shrink-0">Cỡ chữ:</span>
+            <input type="range" id="stampSizeRange" min="0.5" max="1.8" step="0.1" value="1.0" oninput="updateStampSize(this.value)" class="flex-1 accent-blue-600">
+            <span id="stampSizeVal" class="font-mono text-[11px] font-bold text-slate-700 w-8 text-right">1.0x</span>
+          </div>
+          <button type="button" onclick="resetStampPosition()" class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[11px] font-semibold text-slate-700 shrink-0">
+            <i class="fa-solid fa-arrows-to-dot mr-1"></i>Góc dưới trái
+          </button>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" onclick="closePhotoStampModal()" class="px-3.5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-semibold">
+            Hủy
+          </button>
+          <button type="button" id="stampConfirmBtn" onclick="confirmAndUploadStampedPhotos()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-cloud-arrow-up"></i><span>Lưu &amp; Tải lên</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden file inputs for OCR & Box Photos -->
+  <input id="ocrFileInput" type="file" accept="image/*" capture="environment" class="hidden">
+  <input id="boxPhotoInput" type="file" accept="image/*" capture="environment" multiple class="hidden">
+  <input id="boxGalleryInput" type="file" accept="image/*" multiple class="hidden">
+
+  <script src="./data/dot3-cloud-data.js?v=2027.01.02-01"></script>
+  <script src="./js/firebase-service.js?v=2027.01.02-01"></script>
+  <script src="./js/media-scanner.js?v=2027.01.02-01"></script>
+  <script src="./js/excel-export.js?v=2027.01.02-01"></script>
+  <script src="./js/app.js?v=2027.01.02-01"></script>
+</body>
+</html>
