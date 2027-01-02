@@ -182,7 +182,7 @@
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
           <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">ĐỒNG KIỂM ĐỢT 3 <span class="hidden sm:inline">· CLOUD</span></h1>
-          <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shrink-0" title="Phiên bản đang chạy">v2027.01.02-01</span>
+          <button type="button" onclick="checkAppVersion(true)" id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0" title="Bấm để kiểm tra bản mới">v2027.01.02-02</button>
           <span id="cloudStatusBadge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
             <i class="fa-solid fa-cloud"></i> Offline
           </span>
@@ -226,7 +226,7 @@
                 <div id="mobileMenuUserInfo" class="font-bold text-slate-800 truncate">Chưa đăng nhập</div>
                 <div class="flex items-center justify-between text-[10px]">
                   <span id="mobileMenuCloudInfo" class="text-emerald-700 font-semibold">● Cloud Live</span>
-                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2027.01.02-01</span>
+                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2027.01.02-02</span>
                 </div>
               </div>
               <button id="btnUserMgmtMobile" type="button" onclick="closeMobileHeaderMenu(); openUserMgmtModal();" class="hidden w-full text-left px-3 py-2.5 hover:bg-indigo-50 text-indigo-700 font-semibold flex items-center justify-between">
@@ -309,7 +309,7 @@
         <div class="relative flex-1">
           <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
           <input type="text" id="searchInput" oninput="debouncedRenderCases(150)"
-                 placeholder="Quét / nhập Box Name, Case #, SN vật tư, Model..."
+                 placeholder="Tìm linh động: Box, Site, Model, S/N, Container, Tên..."
                  class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-300 focus:border-blue-600 focus:bg-white rounded-lg text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:text-xs focus:outline-none transition">
           <button onclick="clearSearch()" id="btnClearSearch" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 bg-slate-200 hover:bg-slate-300 text-slate-600 rounded-full flex items-center justify-center">
             <i class="fa-solid fa-xmark text-xs"></i>
@@ -445,17 +445,15 @@
       <span class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold shrink-0">Cấp quyền ngay</span>
     </div>
 
-    <!-- Ghi chú nguồn map dữ liệu (Nguồn HCM) -->
+    <!-- Ghi chú nguồn dữ liệu Đợt 3 -->
     <details class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 no-print">
       <summary class="cursor-pointer font-bold text-slate-800 flex items-center justify-between gap-2 select-none">
-        <span><i class="fa-solid fa-circle-info text-blue-600 mr-1.5"></i>Nguồn dữ liệu chuẩn Đợt 3 — LOT 5 (15DEC HCM): 641 Box (517 Power + 124 IP) · 8,474 SN + 1,115 tồn kho</span>
-        <span class="text-[11px] font-semibold text-blue-700">Xem chi tiết map file</span>
+        <span><i class="fa-solid fa-circle-info text-blue-600 mr-1.5"></i>Nguồn dữ liệu Đợt 3 — LOT 5 (15DEC HCM): 641 Box (517 Power + 124 IP)</span>
+        <span class="text-[11px] font-semibold text-blue-700">Xem chi tiết</span>
       </summary>
       <div class="mt-2 pt-2 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] leading-relaxed">
-        <div>• <b>SL, Part, Box, SN (Chính):</b> Packing List <code class="bg-white px-1 rounded border">SDPA0013H</code> (482) + <code class="bg-white px-1 rounded border">SDPA2353H</code> (5) — chỉ đếm dòng cha.</div>
-        <div>• <b>Trong / Ngoài Annex (Chính):</b> <code class="bg-white px-1 rounded border">ANNEX_2DEC_POWER_H04_FINAL_CAP_NHAT_LL.xlsx</code> (sheet HỒ CHÍ MINH).</div>
-        <div>• <b>Tên Site (420 rõ · 67 chưa rõ):</b> Ưu tiên <code class="bg-white px-1 rounded border">TRA CUU KIEN</code> (347) → <code class="bg-white px-1 rounded border">PL NOTE</code> (70) → <code class="bg-white px-1 rounded border">Map R5_xxx</code> (3).</div>
-        <div>• <b>PL BBNT (<code class="bg-white px-1 rounded border">PL BBNT_POWER_FTEL_SN 02DEC.xlsx</code>):</b> Chỉ làm <b>tham khảo</b> (thiếu 128 thùng &amp; cắt 50% SL).</div>
+        <div>• <b>Nguồn (Power):</b> <code class="bg-white px-1 rounded border">DS_NGUON_THEO_DIEM_HO_CHI_MINH_LOT_5_15DEC.xlsx</code> (517 Box · 2,007 SN + 1,115 tồn kho)</div>
+        <div>• <b>Thiết bị IP:</b> <code class="bg-white px-1 rounded border">DS_THIET_BI_IP_THEO_DIEM_HO_CHI_MINH_LOT_5_15DEC.xlsx</code> (124 Box · 6,467 SN + 61 box VT chung)</div>
       </div>
     </details>
 
@@ -1001,10 +999,10 @@
   <input id="boxPhotoInput" type="file" accept="image/*" capture="environment" multiple class="hidden">
   <input id="boxGalleryInput" type="file" accept="image/*" multiple class="hidden">
 
-  <script src="./data/dot3-cloud-data.js?v=2027.01.02-01"></script>
-  <script src="./js/firebase-service.js?v=2027.01.02-01"></script>
-  <script src="./js/media-scanner.js?v=2027.01.02-01"></script>
-  <script src="./js/excel-export.js?v=2027.01.02-01"></script>
-  <script src="./js/app.js?v=2027.01.02-01"></script>
+  <script src="./data/dot3-cloud-data.js?v=2027.01.02-02"></script>
+  <script src="./js/firebase-service.js?v=2027.01.02-02"></script>
+  <script src="./js/media-scanner.js?v=2027.01.02-02"></script>
+  <script src="./js/excel-export.js?v=2027.01.02-02"></script>
+  <script src="./js/app.js?v=2027.01.02-02"></script>
 </body>
 </html>

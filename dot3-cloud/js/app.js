@@ -1110,48 +1110,16 @@ function renderCases() {
     }
 
     if (searchVal) {
-      const caseNoStr = c.case_no.toLowerCase();
-      const boxNameStr = (c.box_name || '').toLowerCase();
-      const packNumStr = (c.pack_number || '').toLowerCase();
-      const orderNoStr = (c.order_no || '').toLowerCase();
-      const noteStr = (c.note || '').toLowerCase();
-      const matStr = (c.material || '').toLowerCase();
-      const stationStr = (c.station || '').toLowerCase();
-      const bbntNoteStr = (c.bbnt_note || '').toLowerCase();
-      const bbntFileStr = (c.bbnt_file || '').toLowerCase();
-      const bbntSheetStr = (c.bbnt_sheet || '').toLowerCase();
-      const bbntMucStr = (c.bbnt_muc || '').toLowerCase();
-      const labelStr = (c.label_code || '').toLowerCase();
-      
-      let itemMatch = false;
-      for (let itm of c.items) {
-        if ((itm.part_no || '').toLowerCase().includes(searchVal) ||
-            (itm.alt_part_no || '').toLowerCase().includes(searchVal) ||
-            (itm.model || '').toLowerCase().includes(searchVal) ||
-            (itm.desc || '').toLowerCase().includes(searchVal) ||
-            (itm.pack_number || '').toLowerCase().includes(searchVal) ||
-            (itm.sn || '').toLowerCase().includes(searchVal) ||
-            (itm.alt_sn || '').toLowerCase().includes(searchVal)) {
-          itemMatch = true;
-          break;
-        }
+      const normSearch = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+      const tokens = normSearch(searchVal).split(/\s+/).filter(Boolean);
+      const blobParts = [
+        c.box_name, c.label_code, c.station, c.shared_group, c.note, c.pack_number, c.case_no, c.material
+      ];
+      for (const itm of (c.items || [])) {
+        blobParts.push(itm.part_no, itm.model, itm.desc, itm.sn, itm.container, itm.site);
       }
-
-      if (!caseNoStr.includes(searchVal) &&
-          !boxNameStr.includes(searchVal) &&
-          !packNumStr.includes(searchVal) &&
-          !orderNoStr.includes(searchVal) &&
-          !noteStr.includes(searchVal) &&
-          !matStr.includes(searchVal) &&
-          !stationStr.includes(searchVal) &&
-          !bbntNoteStr.includes(searchVal) &&
-          !bbntFileStr.includes(searchVal) &&
-          !bbntSheetStr.includes(searchVal) &&
-          !bbntMucStr.includes(searchVal) &&
-          !labelStr.includes(searchVal) &&
-          !itemMatch) {
-        return false;
-      }
+      const blob = normSearch(blobParts.join(' '));
+      if (!tokens.every(t => blob.includes(t))) return false;
     }
 
     return true;
@@ -1227,16 +1195,15 @@ function renderCases() {
 
     card.innerHTML = `
       <div class="flex-1 min-w-0 w-full cursor-pointer" onclick="showModal('${key}')">
-        <!-- Dòng 1: Box Name + Lô + Nhãn dán + Trạng thái -->
+        <!-- Dòng 1: Box Name + Lô + Nhãn dán SITE-DOT3 + Trạng thái -->
         <div class="flex flex-wrap items-center justify-between gap-1.5">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="bg-slate-800 text-white font-mono font-bold px-2 py-0.5 rounded text-xs sm:text-sm" title="Box Name">${c.box_name || 'N/A'}</span>
+            <span class="bg-slate-800 text-white font-mono font-bold px-2 py-0.5 rounded text-xs sm:text-sm" title="Box Name">${escapeHtml(c.box_name || 'N/A')}</span>
             ${catBadge}
-            <span onclick="event.stopPropagation(); quickSearch('${escapeHtml(meta.labelCode)}')" title="Nhãn dán phân biệt lô hàng"
+            <span onclick="event.stopPropagation(); quickSearch('${escapeHtml(c.label_code || meta.labelCode)}')" title="Nhãn dán chính"
                   class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-mono font-bold px-1.5 py-0.5 rounded text-[11px] transition">
-              <i class="fa-solid fa-tag text-amber-700 mr-1 text-[10px]"></i>${escapeHtml(meta.labelCode)}
+              <i class="fa-solid fa-tag text-amber-700 mr-1 text-[10px]"></i>${escapeHtml(c.label_code || meta.labelCode)}
             </span>
-            ${meta.isShared && meta.sharedLocationsText ? `<span class="bg-purple-50 text-purple-800 border border-purple-200 px-1.5 py-0.5 rounded text-[10px] font-semibold" title="Địa danh chuyển về"><i class="fa-solid fa-location-dot mr-0.5"></i>${escapeHtml(meta.sharedLocationsText)}</span>` : ''}
             ${photoBadge}
             ${extraBadge}
             ${editorBadge}
@@ -1244,21 +1211,14 @@ function renderCases() {
           ${statusBadge}
         </div>
 
-        <!-- Dòng 2: Case # · SL PL · Annex · Nguồn Site -->
-        <div class="mt-1 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-          <span class="font-bold text-slate-800">Case #${c.case_no}</span>
-          <span>·</span>
-          <span class="font-semibold text-blue-700">${c.items.length} món PL</span>
-          ${(() => {
-            const xa = getXlsBoxActual(c.box_name);
-            return xa ? `<span class="px-1.5 py-0.2 rounded bg-teal-50 text-teal-800 border border-teal-300 text-[10px] font-bold" title="Số lượng thực tế đóng trong thùng theo Packing List gốc .xls (chỉ đếm dòng cha)"><i class="fa-solid fa-box-open mr-0.5"></i>PL ${escapeHtml(xa.pl)}: ${escapeHtml(xa.summary)}</span>` : '';
-          })()}
-          ${c.ax ? `<span class="px-1.5 py-0.2 rounded border text-[10px] font-bold ${c.ax === 'NGOÀI ANNEX' ? 'bg-purple-50 text-purple-800 border-purple-300' : (c.ax === 'CÓ GIAO DƯ ANNEX' ? 'bg-amber-50 text-amber-900 border-amber-300' : 'bg-emerald-50 text-emerald-800 border-emerald-200')}">${escapeHtml(c.ax)}</span>` : ''}
-          ${c.is_from_pl_only ? '<span class="px-1.5 py-0.2 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Thiếu trên BBNT</span>' : ''}
-          <span class="px-1.5 py-0.2 rounded border text-[10px] font-bold ${meta.annexCls}">${meta.annexStatus}</span>
+        <!-- Dòng 2: Nhãn phụ site chung (nếu có) -->
+        ${c.is_shared && c.shared_group ? `<div class="mt-1 text-[10px] text-purple-950 bg-purple-50 border border-purple-200 rounded-md px-2 py-0.5 break-words" title="${escapeHtml((c.shared_cns || []).join(', '))}"><i class="fa-solid fa-tags mr-1 text-purple-700"></i><b>Site chung (${c.shared_cns ? c.shared_cns.length : 0}):</b> <span class="font-mono">${escapeHtml(c.shared_group)}</span></div>` : ''}
+
+        <!-- Dòng 3: Gọn số lượng vật tư & Container No -->
+        <div class="mt-1 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span class="font-semibold text-blue-700">${c.items.length} vật tư</span>
+          ${c.pack_number ? `<span>·</span><span class="font-mono text-slate-600">Cont: <b>${escapeHtml(c.pack_number)}</b></span>` : ''}
         </div>
-        ${c.is_shared && c.shared_group ? `<div class="mt-0.5 text-[10px] text-amber-900 bg-amber-50/80 border border-amber-200 rounded px-1.5 py-0.5 truncate" title="${escapeHtml(c.shared_group)}"><i class="fa-solid fa-boxes-packing mr-1 text-amber-700"></i><b>Gộp Box (${c.shared_cns ? c.shared_cns.length : 0} CN):</b> ${escapeHtml(c.shared_group)}</div>` : ''}
-        ${(!c.is_shared && c.ax && c.ax !== 'TRONG ANNEX') ? `<div class="mt-0.5 text-[10px] text-purple-900 bg-purple-50/80 border border-purple-200 rounded px-1.5 py-0.5 truncate" title="BBNT: ${escapeHtml(c.bbnt_site || 'Không có')} | PKL: ${escapeHtml(c.pl_note || 'Không có')}"><i class="fa-solid fa-code-compare mr-1 text-purple-700"></i><b>BBNT:</b> ${escapeHtml(c.bbnt_site || 'Không có')} <span class="mx-1 text-purple-400">|</span> <b>PKL:</b> ${escapeHtml(c.pl_note || 'Không có')}</div>` : (c.site_src && !c.is_shared ? `<div class="mt-0.5 text-[10px] text-slate-500 truncate" title="${escapeHtml(c.site_src)}"><i class="fa-solid fa-map-pin mr-1 text-slate-400"></i>${escapeHtml(c.site_src)}</div>` : '')}
 
         ${st === 'ISSUE' ? `
           <div class="mt-1.5 pt-1.5 border-t border-amber-200 flex items-center gap-2 text-[11px]" onclick="event.stopPropagation()">
@@ -1271,33 +1231,17 @@ function renderCases() {
         ` : '')}
       </div>
 
-      <!-- Action Buttons: Luồng 1 nút Kiểm kê -> tự chốt trạng thái bên trong -->
-      <div class="flex gap-1.5 self-end sm:self-center shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-        ${st === 'MISSING' ? `
-          <button onclick="openBoxForCheck('${key}', 'CHECK', this)" class="flex-1 sm:flex-none min-h-[38px] px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white shadow-sm rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-clipboard-check"></i><span>Kiểm kê (${c.items.length})</span>
-          </button>
-        ` : (st === 'OK' ? `
-          <button disabled class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-emerald-100 text-emerald-700 border border-emerald-200 opacity-75 cursor-not-allowed rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-check-double"></i><span>Đã check đủ</span>
-          </button>
-          <button onclick="openBoxForCheck('${key}', 'VIEW', this)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-eye"></i><span>Xem</span>
-          </button>
-          <button onclick="requestStatusChange('${key}', 'MISSING')" class="min-h-[38px] px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-xs" title="Đặt lại Chưa check">
-            <i class="fa-solid fa-rotate-left"></i>
-          </button>
-        ` : `
-          <button disabled class="flex-1 sm:flex-none min-h-[38px] px-3 py-1.5 bg-amber-100 text-amber-800 border border-amber-200 opacity-80 cursor-not-allowed rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-circle-exclamation"></i><span>Có sai khác</span>
-          </button>
-          <button onclick="openBoxForCheck('${key}', 'VIEW', this)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-pen-to-square"></i><span>Xem / Sửa</span>
-          </button>
-          <button onclick="requestStatusChange('${key}', 'MISSING')" class="min-h-[38px] px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-200 text-slate-400 hover:text-rose-600 rounded-lg text-xs" title="Đặt lại Chưa check">
-            <i class="fa-solid fa-rotate-left"></i>
-          </button>
-        `)}
+      <!-- Action Buttons: Checkbox nhanh Đã check + Kiểm chi tiết / Ảnh -->
+      <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+        ${currentUserRole !== 'viewer' ? `
+          <label class="min-h-[38px] px-2.5 py-1.5 rounded-lg border ${st === 'OK' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'} text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0" onclick="event.stopPropagation()" title="Tick nhanh Đã check / Hoàn tất">
+            <input type="checkbox" ${st === 'OK' ? 'checked' : ''} onchange="setCaseStatus('${key}', this.checked ? 'OK' : 'MISSING')" class="w-4 h-4 accent-emerald-600 rounded">
+            <span>Đã check</span>
+          </label>
+        ` : ''}
+        <button onclick="openBoxForCheck('${key}', '${st === 'MISSING' ? 'CHECK' : 'VIEW'}', this)" class="flex-1 sm:flex-none min-h-[38px] px-3.5 py-1.5 ${st === 'MISSING' ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'} shadow-sm rounded-lg text-xs font-bold flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-table-list"></i><span>${st === 'MISSING' ? 'Chi tiết / Ảnh' : 'Xem / Ảnh'}</span>
+        </button>
       </div>
     `;
 
@@ -1841,170 +1785,143 @@ function showModal(key, mode = 'VIEW') {
   if (editLockHeartbeatTimer) clearInterval(editLockHeartbeatTimer);
 
   const meta = getBoxSummaryMeta(c);
-  const modalSt = (checkState[key] && checkState[key].status) || 'MISSING';
+  const modalStObj = checkState[key] || {};
+  const modalSt = modalStObj.status || 'MISSING';
   const editable = isBoxEditableByMe(key);
   const canAddPhoto = canAddPhotoToBox(key);
-  document.getElementById('modalTitle').innerText = `BOX ${c.box_name || 'N/A'} (CASE #${c.case_no})`;
-  document.getElementById('modalSubtitle').innerText = `${meta.station} • ${meta.sysLabel} (${meta.dotLabel})`;
+  const labelMain = c.label_code || meta.labelCode;
+  document.getElementById('modalTitle').innerText = `BOX ${c.box_name || 'N/A'}`;
+  document.getElementById('modalSubtitle').innerText = `${labelMain} • ${c.category === 'POWER' ? 'Nguồn (Power)' : 'Thiết bị IP'}`;
 
-  const issueHintBanner = mode === 'ISSUE' ? `
-    <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center gap-2">
-      <i class="fa-solid fa-triangle-exclamation text-amber-600 shrink-0"></i>
-      <span>Chọn các vật tư <b>Thiếu / Sai</b> bên dưới, chụp ảnh hiện trạng (nếu có) rồi bấm <b>Lưu Báo lỗi</b> ở cuối hộp thoại.</span>
+  // Bảng tóm tắt 5 cột gọn, KHÔNG kéo ngang (Card trên mobile, table-fixed trên desktop)
+  const buildSnChips = (snStr) => {
+    const arr = String(snStr || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    if (!arr.length) return '<span class="text-slate-300">—</span>';
+    return `<div class="flex flex-wrap gap-1">${arr.map(s => `<span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] text-slate-800 break-all">${escapeHtml(s)}</span>`).join('')}</div>`;
+  };
+  const compactMobileCards = (c.items || []).map(it => `
+    <div class="rounded-lg border border-slate-200 bg-white p-2 space-y-1 text-[11px]">
+      <div class="flex items-start justify-between gap-2">
+        <div class="font-mono font-bold text-slate-900 break-words min-w-0">${escapeHtml(it.model || it.part_no || '—')}</div>
+        <span class="shrink-0 px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 font-mono font-bold text-[10px] text-blue-800">SL: ${escapeHtml(it.qty)} ${escapeHtml(it.uom || '')}</span>
+      </div>
+      <div class="text-slate-600 leading-snug break-words">${escapeHtml((it.desc || '').replace(/^\[[^\]]+\]\s*/, ''))}</div>
+      ${it.sn ? buildSnChips(it.sn) : ''}
+      <div class="text-[10px] text-slate-500 pt-0.5">Container: <b class="font-mono text-slate-700">${escapeHtml(it.container || c.pack_number || '—')}</b>${c.is_shared && it.site ? ` · <span class="font-mono font-bold text-amber-800">${escapeHtml(it.site)}-DOT3</span>` : ''}</div>
     </div>
-  ` : '';
+  `).join('');
+  const compactDesktopRows = (c.items || []).map(it => `
+    <tr class="hover:bg-blue-50/30 align-top">
+      <td class="px-2.5 py-1.5 text-slate-700 break-words">${c.is_shared && it.site ? `<div class="inline-block mb-0.5 px-1 rounded bg-amber-50 border border-amber-200 font-mono text-[10px] font-bold text-amber-900">${escapeHtml(it.site)}-DOT3</div>` : ''}<div>${escapeHtml((it.desc || '').replace(/^\[[^\]]+\]\s*/, ''))}</div></td>
+      <td class="px-2 py-1.5 font-mono font-semibold text-slate-900 break-words">${escapeHtml(it.model || it.part_no || '—')}</td>
+      <td class="px-2 py-1.5 font-mono font-bold text-center text-slate-900">${escapeHtml(it.qty)}<div class="text-[10px] font-normal text-slate-500">${escapeHtml(it.uom || '')}</div></td>
+      <td class="px-2 py-1.5">${buildSnChips(it.sn)}</td>
+      <td class="px-2 py-1.5 font-mono text-[10px] text-slate-700 break-all">${escapeHtml(it.container || c.pack_number || '—')}</td>
+    </tr>
+  `).join('');
 
   let html = `
     <div id="modalLockBanner" class="p-2 rounded-xl bg-slate-100 text-slate-600 text-xs flex items-center gap-2">
       <i class="fa-solid fa-spinner fa-spin text-blue-600"></i>
       <span>Đang đồng bộ khóa lượt thao tác...</span>
     </div>
-    ${issueHintBanner}
 
-    <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-      <div class="text-xs font-bold ${modalSt === 'OK' ? 'text-emerald-700' : (modalSt === 'ISSUE' ? 'text-amber-700' : 'text-slate-600')}">
-        ${modalSt === 'OK' ? '<i class="fa-solid fa-circle-check mr-1"></i>Đã check đủ hàng' : (modalSt === 'ISSUE' ? '<i class="fa-solid fa-circle-exclamation mr-1"></i>Đã check · Có sai khác' : '<i class="fa-regular fa-clock mr-1"></i>Chưa check')}
-      </div>
-      ${(modalSt !== 'MISSING' && editable) ? `
-        <button onclick="requestStatusChange('${key}', 'MISSING')"
-                class="px-2.5 py-1.5 bg-white hover:bg-rose-50 border border-slate-300 text-slate-600 hover:text-rose-600 rounded-lg text-xs font-semibold">
-          <i class="fa-solid fa-rotate-left mr-1"></i>Đặt lại Chưa check
-        </button>
-      ` : ''}
-    </div>
-
-    <!-- Phần 1: Định danh & Địa phương nhận (gọn, không trùng với Header) -->
-    <div class="bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-1">
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-[11px] text-amber-800 font-bold uppercase">Ký hiệu vỏ thùng</span>
-        <span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-900 text-[10px] font-bold">${escapeHtml(meta.sysLabel)}</span>
-      </div>
-      <div class="text-xs sm:text-sm font-mono font-black text-amber-950 break-all">${escapeHtml(meta.labelCode)}</div>
-      ${meta.isShared ? `
-        <div class="pt-1 border-t border-amber-300/70 text-[11px] text-amber-900 font-semibold">
-          <i class="fa-solid fa-share-nodes mr-1"></i>Vật tư dùng chung — Chuyển về: <b>${escapeHtml(meta.sharedLocationsText || meta.bbntSheet || 'Theo BBNT bên dưới')}</b>
+    <!-- 1. Nhãn dán chính + Nhãn phụ + Checkbox nhanh Đã check -->
+    <div class="bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-[10px] text-amber-800 font-bold uppercase">Nhãn dán chính</div>
+          <div class="text-sm sm:text-base font-mono font-black text-amber-950 break-all"><i class="fa-solid fa-tag mr-1 text-amber-700"></i>${escapeHtml(labelMain)}</div>
         </div>
-      ` : ''}
-      ${c.is_shared ? `
-        <div class="pt-1 border-t border-amber-300/70 text-[11px] text-amber-950 space-y-1">
-          <div><i class="fa-solid fa-boxes-packing mr-1 text-amber-700"></i><b>Gộp Box:</b> ${escapeHtml(c.shared_group || '')}</div>
-          <div><i class="fa-solid fa-sitemap mr-1 text-amber-700"></i><b>Tổng CN chia (${c.shared_cns ? c.shared_cns.length : 0} CN):</b> <span class="font-normal">${escapeHtml((c.shared_cns || []).join(', '))}</span></div>
-        </div>
-      ` : ''}
-      ${(!c.is_shared && c.ax && c.ax !== 'TRONG ANNEX') ? `
-        <div class="pt-1 border-t border-purple-300/70 text-[11px] text-purple-950 bg-purple-50/70 rounded px-2 py-1 space-y-0.5">
-          <div><b>BBNT:</b> ${escapeHtml(c.bbnt_site || 'Không có')} <span class="mx-1 text-purple-400">|</span> <b>PKL:</b> ${escapeHtml(c.pl_note || 'Không có')}</div>
-        </div>
-      ` : ''}
-      ${c.site_src ? `
-        <div class="pt-1 border-t border-amber-300/60 text-[11px] text-amber-900 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span><i class="fa-solid fa-route mr-1"></i><b>Nguồn Site:</b> ${escapeHtml(c.site_src)}</span>
-          ${c.ax ? `<span class="px-1.5 py-0.2 rounded border text-[10px] font-bold ${c.ax === 'NGOÀI ANNEX' ? 'bg-purple-100 text-purple-900 border-purple-300' : (c.ax === 'CÓ GIAO DƯ ANNEX' ? 'bg-amber-100 text-amber-900 border-amber-400' : 'bg-emerald-100 text-emerald-900 border-emerald-300')}">${escapeHtml(c.ax)}</span>` : ''}
-        </div>
-      ` : ''}
-    </div>
-
-    ${(() => {
-      const xa = getXlsBoxActual(c.box_name);
-      if (!xa) return '';
-      return `
-        <div class="p-2.5 rounded-xl border border-teal-300 bg-teal-50/70 text-xs space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-teal-900 flex items-center gap-1.5">
-              <i class="fa-solid fa-box-open text-teal-700"></i>
-              <span>Thực tế đóng thùng (Packing List ${escapeHtml(xa.pl)} · Case #${escapeHtml(xa.caseNo)})</span>
-            </span>
-            <span class="px-2 py-0.5 rounded bg-teal-700 text-white font-mono font-bold text-[10px]">Tổng: ${escapeHtml(xa.summary)}</span>
-          </div>
-          <div class="bg-white/90 border border-teal-200 rounded-lg divide-y divide-teal-100">
-            ${xa.items.map(it => `
-              <div class="px-2.5 py-1.5 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <span class="font-mono font-bold text-slate-900">${escapeHtml(it.m || it.p)}</span>
-                  ${it.p ? `<span class="text-[11px] text-slate-500 font-mono ml-1">(${escapeHtml(it.p)})</span>` : ''}
-                  ${it.sc > 0 ? `<span class="ml-1 px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">${it.sc} SN</span>` : ''}
-                </div>
-                <span class="shrink-0 font-mono font-black text-teal-900">${it.q} ${escapeHtml(it.u || '')}</span>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    })()}
-
-    <!-- Phần 3: Dò nhanh PL BBNT bản giấy (Sheet -> Phần -> Mục -> Dòng) -->
-    <div class="p-2.5 rounded-xl border ${meta.annexCls} text-xs space-y-1">
-      <div class="font-bold flex items-center gap-1.5 break-words">
-        <i class="fa-solid ${meta.annexIcon} shrink-0"></i>
-        <span>Tham khảo PL BBNT (không dùng làm SL chuẩn) · ${escapeHtml(meta.bbntFile)}</span>
-      </div>
-      <div class="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-800">
-        <span class="px-2 py-0.5 rounded bg-white/90 border border-black/10">Sheet: ${escapeHtml(meta.bbntSheet)}</span>
-        ${meta.bbntMuc ? `<span class="px-2 py-0.5 rounded bg-white/90 border border-black/10">${escapeHtml(meta.bbntMuc)}</span>` : ''}
-      </div>
-      ${(c.bbnt_refs && c.bbnt_refs.length > 0) ? `
-        <div class="mt-1.5 pt-1.5 border-t border-black/10 space-y-1 max-h-36 overflow-y-auto">
-          ${c.bbnt_refs.map(r => `
-            <div class="text-xs flex flex-wrap items-center gap-x-1.5">
-              <span class="font-mono font-bold text-slate-900">${r.part ? 'Phần ' + (r.part === 'DWDM' ? 'A (DWDM)' : 'B (IP)') + ' · ' : ''}Mục ${r.tt || '—'}</span>
-              <span class="text-slate-700 font-semibold">(${escapeHtml(r.rows)})</span>
-              ${c.bbnt_refs.length > 1 ? `<span class="text-purple-800 font-semibold">· ${escapeHtml(r.site)}</span>` : ''}
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
-    </div>
-
-    <!-- Phần 2: Kiểm kê vật tư theo PL (Khối A) + Dư ngoài PL (Khối B) -->
-    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-      <div class="flex items-center gap-2">
-        <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">
-          Khối A · Vật tư theo PL
-        </p>
-        <span id="modalPartsProgress" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">0/${c.items.length}</span>
-      </div>
-      ${editable ? `
-        <div class="flex items-center gap-1.5">
-          <button type="button" onclick="checkAllPartsOk('${key}')" class="min-h-[32px] px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm">
-            <i class="fa-solid fa-check-double mr-1"></i>Check tất cả đủ
-          </button>
-          <button type="button" onclick="uncheckAllParts('${key}')" class="min-h-[32px] px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold">
-            <i class="fa-solid fa-rotate-left mr-1"></i>Bỏ check
-          </button>
-        </div>
-      ` : ''}
-    </div>
-    <div id="modalPartsList" class="space-y-2"></div>
-
-    <div class="p-2.5 rounded-xl border border-purple-200 bg-purple-50/40">
-      <div class="flex items-center justify-between gap-2">
-        <p class="font-bold text-purple-900 text-xs uppercase tracking-wider">
-          Khối B · Hàng dư / Ngoài PL
-        </p>
         ${editable ? `
-          <button type="button" onclick="addExtraItem('${key}')" class="min-h-[32px] px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shrink-0">
-            <i class="fa-solid fa-plus mr-1"></i>Thêm vật tư dư
-          </button>
-        ` : ''}
+          <label class="px-3 py-2 rounded-xl border-2 ${modalSt === 'OK' ? 'bg-emerald-600 border-emerald-700 text-white' : 'bg-white border-emerald-500 text-emerald-800 hover:bg-emerald-50'} text-xs font-bold flex items-center gap-2 cursor-pointer shadow-sm shrink-0">
+            <input type="checkbox" ${modalSt === 'OK' ? 'checked' : ''} onchange="setCaseStatus('${key}', this.checked ? 'OK' : 'MISSING'); showModal('${key}', 'VIEW');" class="w-4 h-4 accent-emerald-600 rounded">
+            <span>${modalSt === 'OK' ? 'Đã check' : 'Đánh dấu Đã check'}</span>
+          </label>
+        ` : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${modalSt === 'OK' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">${modalSt === 'OK' ? 'Đã check' : 'Chưa check'}</span>`}
       </div>
-      <div id="modalExtraItemsWrap" class="space-y-2 mt-2.5 hidden"></div>
+      ${modalStObj.checkedBy ? `<div class="text-[11px] text-emerald-800 font-medium"><i class="fa-solid fa-user-check mr-1"></i>Người check: <b>${escapeHtml(modalStObj.checkedBy)}</b>${modalStObj.checkedAtText ? ` · ${escapeHtml(modalStObj.checkedAtText)}` : ''}</div>` : ''}
+      ${c.is_shared && c.shared_group ? `
+        <div class="pt-1.5 border-t border-amber-300/70 text-[11px] text-purple-950 bg-purple-50/80 rounded-lg px-2 py-1 break-words">
+          <i class="fa-solid fa-tags mr-1 text-purple-700"></i><b>Site chung (${c.shared_cns ? c.shared_cns.length : 0}):</b> <span class="font-mono">${escapeHtml(c.shared_group)}</span>
+        </div>
+      ` : ''}
     </div>
 
+    <!-- 2. Bảng vật tư gọn 5 cột (KHÔNG kéo ngang) -->
+    <div class="space-y-1.5">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-bold text-slate-800 uppercase tracking-wider">Danh sách vật tư (${c.items.length})</span>
+        ${c.pack_number ? `<span class="font-mono text-[11px] text-slate-500">Cont: <b>${escapeHtml(c.pack_number)}</b></span>` : ''}
+      </div>
+      <div class="sm:hidden space-y-1.5">${compactMobileCards}</div>
+      <div class="hidden sm:block border border-slate-200 rounded-xl overflow-hidden">
+        <table class="w-full table-fixed text-left border-collapse text-xs">
+          <colgroup>
+            <col style="width: 34%;">
+            <col style="width: 17%;">
+            <col style="width: 9%;">
+            <col style="width: 26%;">
+            <col style="width: 14%;">
+          </colgroup>
+          <thead class="bg-slate-100 text-slate-700 uppercase text-[10px]">
+            <tr>
+              <th class="px-2.5 py-2 border-b border-slate-200">Tên</th>
+              <th class="px-2 py-2 border-b border-slate-200">Model</th>
+              <th class="px-2 py-2 border-b border-slate-200 text-center">SL</th>
+              <th class="px-2 py-2 border-b border-slate-200">S/N</th>
+              <th class="px-2 py-2 border-b border-slate-200">Container No</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">${compactDesktopRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 2.1 Check chi tiết từng món (Tùy chọn: thu gọn mặc định) -->
+    <details class="rounded-xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+      <summary class="cursor-pointer px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-800 select-none hover:bg-slate-100">
+        <span><i class="fa-solid fa-list-check text-blue-600 mr-1.5"></i>Check chi tiết từng món (tùy chọn)</span>
+        <span id="modalPartsProgress" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">0/${c.items.length}</span>
+      </summary>
+      <div class="p-2.5 pt-1 border-t border-slate-200 space-y-2">
+        ${editable ? `
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" onclick="checkAllPartsOk('${key}')" class="min-h-[32px] px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm">
+              <i class="fa-solid fa-check-double mr-1"></i>Check tất cả đủ
+            </button>
+            <button type="button" onclick="uncheckAllParts('${key}')" class="min-h-[32px] px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg text-xs font-bold">
+              <i class="fa-solid fa-rotate-left mr-1"></i>Bỏ check
+            </button>
+            <button type="button" onclick="addExtraItem('${key}')" class="min-h-[32px] px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold ml-auto">
+              <i class="fa-solid fa-plus mr-1"></i>Thêm vật tư dư
+            </button>
+          </div>
+        ` : ''}
+        <div id="modalPartsList" class="space-y-2"></div>
+        <div id="modalExtraItemsWrap" class="space-y-2 hidden"></div>
+      </div>
+    </details>
+
+    <!-- 3. Chụp ảnh lưu lại (gần + bao trọn không gian) -->
     <div class="p-3 rounded-xl border border-slate-200 bg-slate-50">
-      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
         <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">
-          Khối C · Thư viện ảnh Box (<span id="boxPhotosCount">0/20</span>)
+          Ảnh hiện trạng (<span id="boxPhotosCount">0/20</span>)
         </p>
         ${canAddPhoto ? `
           <div class="flex items-center gap-2">
-            <button type="button" onclick="triggerBoxPhotoUpload('${key}', true)" class="min-h-[38px] px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold">
+            <button type="button" onclick="triggerBoxPhotoUpload('${key}', true)" class="min-h-[36px] px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold">
               <i class="fa-solid fa-camera mr-1"></i>Chụp ảnh
             </button>
-            <button type="button" onclick="triggerBoxPhotoUpload('${key}', false)" class="min-h-[38px] px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold">
+            <button type="button" onclick="triggerBoxPhotoUpload('${key}', false)" class="min-h-[36px] px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-xl text-xs font-bold">
               <i class="fa-solid fa-images mr-1"></i>Thư viện
             </button>
           </div>
         ` : ''}
+      </div>
+      <div class="text-[11px] text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5 mb-2">
+        <i class="fa-solid fa-camera-retro mr-1"></i>Khuyến nghị chụp: <b>1 ảnh gần</b> (rõ tem/vật tư) + <b>1 ảnh bao trọn</b> (không gian vị trí thùng đang để). Tự lưu người chụp &amp; thời gian.
       </div>
       <div id="boxPhotosFilterBar" class="flex flex-wrap items-center gap-1 mb-2"></div>
       <div id="boxPhotosGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
@@ -2062,7 +1979,7 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2027.01.02-01';
+const APP_VERSION = '2027.01.02-02';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;
@@ -2112,25 +2029,30 @@ function updateVersionBadgeUI(status, remoteVer = '') {
   }
 }
 
-async function checkAppVersion() {
+async function checkAppVersion(manual = false) {
   if (location.protocol === 'file:') {
     updateVersionBadgeUI('idle');
     return;
   }
   _lastVersionCheckAt = Date.now();
   try {
-    const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+    const bust = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const res = await fetch(`./version.json?t=${bust}`, {
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate', 'Pragma': 'no-cache' }
+    });
     if (!res.ok) return;
     const data = await res.json();
     const remoteVer = (data && data.version) ? String(data.version).trim() : '';
     if (!remoteVer) return;
     if (remoteVer === APP_VERSION) {
       updateVersionBadgeUI('latest');
+      if (manual) showToast('Phiên bản mới nhất', `Đang chạy v${APP_VERSION}`, true);
       return;
     }
     _latestRemoteVersion = remoteVer;
     updateVersionBadgeUI('outdated', remoteVer);
-    if (_dismissedVersion === remoteVer) return;
+    if (!manual && _dismissedVersion === remoteVer) return;
     const banner = document.getElementById('appUpdateBanner');
     const txt = document.getElementById('appUpdateText');
     if (txt) {
@@ -2160,11 +2082,13 @@ function dismissUpdateBanner() {
 }
 
 function initVersionChecker() {
-  setTimeout(checkAppVersion, 3000);
-  setInterval(checkAppVersion, 5 * 60 * 1000);
+  setTimeout(() => checkAppVersion(false), 500);
+  setInterval(() => checkAppVersion(false), 30 * 1000);
+  window.addEventListener('focus', () => checkAppVersion(false));
+  window.addEventListener('pageshow', () => checkAppVersion(false));
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && (Date.now() - _lastVersionCheckAt) > 120000) {
-      checkAppVersion();
+    if (document.visibilityState === 'visible') {
+      checkAppVersion(false);
     }
   });
 }
