@@ -188,7 +188,7 @@
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
           <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">ĐỒNG KIỂM ĐỢT 3 <span class="hidden sm:inline">· CLOUD</span></h1>
-          <button type="button" onclick="checkAppVersion(true)" id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0" title="Bấm để kiểm tra bản mới">v2027.01.03-03</button>
+          <button type="button" onclick="checkAppVersion(true)" id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0" title="Bấm để kiểm tra bản mới">v2027.01.03-04</button>
           <span id="cloudStatusBadge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
             <i class="fa-solid fa-cloud"></i> Offline
           </span>
@@ -232,7 +232,7 @@
                 <div id="mobileMenuUserInfo" class="font-bold text-slate-800 truncate">Chưa đăng nhập</div>
                 <div class="flex items-center justify-between text-[10px]">
                   <span id="mobileMenuCloudInfo" class="text-emerald-700 font-semibold">● Cloud Live</span>
-                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2027.01.03-03</span>
+                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2027.01.03-04</span>
                 </div>
               </div>
               <button id="btnUserMgmtMobile" type="button" onclick="closeMobileHeaderMenu(); openUserMgmtModal();" class="hidden w-full text-left px-3 py-2.5 hover:bg-indigo-50 text-indigo-700 font-semibold flex items-center justify-between">
@@ -760,9 +760,9 @@
     </div>
   </div>
 
-  <!-- Detail Modal -->
-  <div id="itemModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 hidden no-print">
-    <div class="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-2xl w-full max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden">
+  <!-- Detail Modal (Cửa sổ overlay gọn có viền nổi rõ trên cả mobile lẫn desktop) -->
+  <div id="itemModal" class="fixed inset-0 bg-slate-950/65 backdrop-blur-sm z-50 flex items-center justify-center p-2.5 sm:p-5 hidden no-print">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-300/80 ring-1 ring-black/10 max-w-2xl w-[94vw] max-h-[88dvh] sm:max-h-[88vh] flex flex-col overflow-hidden">
       <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
         <div class="min-w-0">
           <h3 class="font-bold text-sm sm:text-base truncate" id="modalTitle">Chi Tiết Kiện Hàng</h3>
@@ -1051,10 +1051,10 @@
   <input id="boxPhotoInput" type="file" accept="image/*" capture="environment" multiple class="hidden">
   <input id="boxGalleryInput" type="file" accept="image/*" multiple class="hidden">
 
-  <script src="./data/dot3-cloud-data.js?v=2027.01.03-03"></script>
-  <script src="./js/firebase-service.js?v=2027.01.03-03"></script>
-  <script src="./js/media-scanner.js?v=2027.01.03-03"></script>
-  <script src="./js/excel-export.js?v=2027.01.03-03"></script>
-  <script src="./js/app.js?v=2027.01.03-03"></script>
+  <script src="./data/dot3-cloud-data.js?v=2027.01.03-04"></script>
+  <script src="./js/firebase-service.js?v=2027.01.03-04"></script>
+  <script src="./js/media-scanner.js?v=2027.01.03-04"></script>
+  <script src="./js/excel-export.js?v=2027.01.03-04"></script>
+  <script src="./js/app.js?v=2027.01.03-04"></script>
 </body>
 </html>

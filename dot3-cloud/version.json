@@ -1,5 +1,5 @@
 {
-  "version": "2027.01.03-03",
-  "updatedAt": "2027-01-03T00:30:00+07:00",
-  "notes": "Mở thẳng app Camera gốc iOS/Android -> Sử dụng ảnh -> tự đóng dấu watermark góc dưới trái 0.5x & đẩy Cloud ngay (không qua bảng xác nhận); không ưng thì bấm Xóa bên ngoài"
+  "version": "2027.01.03-04",
+  "updatedAt": "2027-01-03T00:40:00+07:00",
+  "notes": "Tách riêng khối Thao tác nhanh cả Box (3 nút đều 1 hàng: Tất cả đủ, Bỏ check, + Hàng dư); thu gọn nhẹ khung modal chi tiết thành cửa sổ overlay rõ viền trên mobile"
 }

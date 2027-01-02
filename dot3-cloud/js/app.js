@@ -1830,26 +1830,38 @@ function showModal(key, mode = 'VIEW') {
       ` : ''}
     </div>
 
-    <!-- 2. Gộp hiển thị vật tư & check từng vật tư làm 1 (không kéo ngang) -->
-    <div class="space-y-2">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">Vật tư &amp; Kiểm tra (${c.items.length})</p>
-          <span id="modalPartsProgress" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">0/${c.items.length}</span>
+    <!-- 2. Khối thao tác nhanh cả Box (nổi bật, 3 nút đều 1 hàng, không rớt hàng trên mobile) -->
+    ${editable ? `
+      <div class="p-2.5 rounded-xl bg-blue-50/90 border border-blue-200 space-y-2 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-blue-900 uppercase tracking-wide flex items-center gap-1.5">
+            <i class="fa-solid fa-sliders text-blue-600"></i>
+            <span>Thao tác nhanh cả Box</span>
+          </span>
+          <span id="modalPartsProgress" class="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-800 text-[10px] font-bold">0/${c.items.length}</span>
         </div>
-        ${editable ? `
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" onclick="checkAllPartsOk('${key}')" class="min-h-[30px] px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-sm">
-              <i class="fa-solid fa-check-double mr-1"></i>Tất cả đủ
-            </button>
-            <button type="button" onclick="uncheckAllParts('${key}')" class="min-h-[30px] px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-lg text-[11px] font-bold">
-              <i class="fa-solid fa-rotate-left mr-1"></i>Bỏ check
-            </button>
-            <button type="button" onclick="addExtraItem('${key}')" class="min-h-[30px] px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[11px] font-bold">
-              <i class="fa-solid fa-plus mr-1"></i>Hàng dư
-            </button>
-          </div>
-        ` : ''}
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="checkAllPartsOk('${key}')" class="min-h-[42px] px-1.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-[11px] font-bold shadow-sm flex flex-col items-center justify-center gap-0.5 leading-tight">
+            <i class="fa-solid fa-check-double text-xs"></i>
+            <span>Tất cả đủ</span>
+          </button>
+          <button type="button" onclick="uncheckAllParts('${key}')" class="min-h-[42px] px-1.5 py-1.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 leading-tight">
+            <i class="fa-solid fa-rotate-left text-xs"></i>
+            <span>Bỏ check</span>
+          </button>
+          <button type="button" onclick="addExtraItem('${key}')" class="min-h-[42px] px-1.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-[11px] font-bold shadow-sm flex flex-col items-center justify-center gap-0.5 leading-tight">
+            <i class="fa-solid fa-plus text-xs"></i>
+            <span>Hàng dư</span>
+          </button>
+        </div>
+      </div>
+    ` : ''}
+
+    <!-- 2.1 Danh sách vật tư & kiểm từng món gộp làm 1 (không kéo ngang) -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <p class="font-bold text-slate-800 text-xs uppercase tracking-wider">Vật tư &amp; Kiểm tra (${c.items.length})</p>
+        ${!editable ? `<span id="modalPartsProgress" class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold">0/${c.items.length}</span>` : ''}
       </div>
       <div id="modalPartsList" class="space-y-2"></div>
       <div id="modalExtraItemsWrap" class="space-y-2 hidden"></div>
@@ -1941,7 +1953,7 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2027.01.03-03';
+const APP_VERSION = '2027.01.03-04';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;
