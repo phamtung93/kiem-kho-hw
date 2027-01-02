@@ -1209,8 +1209,10 @@ function renderCases() {
           ${statusBadge}
         </div>
 
-        <!-- Dòng 2: Nhãn phụ site chung (nếu có) -->
-        ${c.is_shared && c.shared_group ? `<div class="mt-1 text-[10px] text-purple-950 bg-purple-50 border border-purple-200 rounded-md px-2 py-0.5 break-words" title="${escapeHtml((c.shared_cns || []).join(', '))}"><i class="fa-solid fa-tags mr-1 text-purple-700"></i><b>Site chung (${c.shared_cns ? c.shared_cns.length : 0}):</b> <span class="font-mono">${escapeHtml(c.shared_group)}</span></div>` : ''}
+        <!-- Dòng 2: Luôn hiển thị Nhãn phụ (không có thông tin thì ghi Không có) -->
+        ${c.is_shared && c.shared_group
+          ? `<div class="mt-1 text-[10px] text-purple-950 bg-purple-50 border border-purple-200 rounded-md px-2 py-0.5 break-words" title="${escapeHtml((c.shared_cns || []).join(', '))}"><i class="fa-solid fa-tags mr-1 text-purple-700"></i><b>Nhãn phụ (${c.shared_cns ? c.shared_cns.length : 0} site):</b> <span class="font-mono">${escapeHtml(c.shared_group)}</span></div>`
+          : `<div class="mt-1 text-[10px] text-slate-500 bg-slate-100 border border-slate-200 rounded-md px-2 py-0.5"><i class="fa-solid fa-tags mr-1 text-slate-400"></i><b>Nhãn phụ:</b> Không có</div>`}
 
         <!-- Dòng 3: Gọn số lượng vật tư & Container No -->
         <div class="mt-1 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -1830,9 +1832,13 @@ function showModal(key, mode = 'VIEW') {
       ${modalStObj.checkedBy ? `<div class="text-[11px] text-emerald-800 font-medium"><i class="fa-solid fa-user-check mr-1"></i>Đã check bởi: <b>${escapeHtml(modalStObj.checkedBy)}</b>${modalStObj.checkedAtText ? ` · ${escapeHtml(modalStObj.checkedAtText)}` : ''}</div>` : ''}
       ${c.is_shared && c.shared_group ? `
         <div class="pt-1.5 border-t border-amber-300/70 text-[11px] text-purple-950 bg-purple-50/80 rounded-lg px-2 py-1 break-words">
-          <i class="fa-solid fa-tags mr-1 text-purple-700"></i><b>Site chung (${c.shared_cns ? c.shared_cns.length : 0}):</b> <span class="font-mono">${escapeHtml(c.shared_group)}</span>
+          <i class="fa-solid fa-tags mr-1 text-purple-700"></i><b>Nhãn phụ (${c.shared_cns ? c.shared_cns.length : 0} site):</b> <span class="font-mono">${escapeHtml(c.shared_group)}</span>
         </div>
-      ` : ''}
+      ` : `
+        <div class="pt-1.5 border-t border-amber-300/70 text-[11px] text-slate-600 bg-white/70 rounded-lg px-2 py-1">
+          <i class="fa-solid fa-tags mr-1 text-slate-400"></i><b>Nhãn phụ:</b> Không có
+        </div>
+      `}
     </div>
 
     <!-- 2. Khối thao tác nhanh cả Box (nổi bật, 3 nút đều 1 hàng, không rớt hàng trên mobile) -->
@@ -1958,7 +1964,7 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2027.01.03-05';
+const APP_VERSION = '2027.01.03-06';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;

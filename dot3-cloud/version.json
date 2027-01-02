@@ -1,5 +1,5 @@
 {
-  "version": "2027.01.03-05",
-  "updatedAt": "2027-01-03T01:25:00+07:00",
-  "notes": "Tách riêng Firestore collections cho Đợt 3 (dot3_checks, dot3_config), không đụng Đợt 2; dùng thumbnail 240px + lazy-load ảnh nét photo_full (bỏ cache RAM); lazy-load ExcelJS chỉ khi xuất Excel; thêm viewport-fit=cover cho iPhone"
+  "version": "2027.01.03-06",
+  "updatedAt": "2027-01-03T02:02:00+07:00",
+  "notes": "Luôn hiển thị cả Nhãn dán chính và Nhãn phụ trên card ngoài và modal chi tiết; box không có thông tin site chung (hoặc VT CHUNG không rõ danh sách site trong file gốc) hiển thị rõ 'Nhãn phụ: Không có'"
 }
