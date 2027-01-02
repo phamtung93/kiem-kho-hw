@@ -1,5 +1,5 @@
 {
-  "version": "2027.01.03-04",
-  "updatedAt": "2027-01-03T00:40:00+07:00",
-  "notes": "Tách riêng khối Thao tác nhanh cả Box (3 nút đều 1 hàng: Tất cả đủ, Bỏ check, + Hàng dư); thu gọn nhẹ khung modal chi tiết thành cửa sổ overlay rõ viền trên mobile"
+  "version": "2027.01.03-05",
+  "updatedAt": "2027-01-03T01:25:00+07:00",
+  "notes": "Tách riêng Firestore collections cho Đợt 3 (dot3_checks, dot3_config), không đụng Đợt 2; dùng thumbnail 240px + lazy-load ảnh nét photo_full (bỏ cache RAM); lazy-load ExcelJS chỉ khi xuất Excel; thêm viewport-fit=cover cho iPhone"
 }

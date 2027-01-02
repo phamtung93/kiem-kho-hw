@@ -594,7 +594,7 @@ function renderScopedPhotoStrip(key, scope, refIndex, refLabel, editable) {
             const canDeletePhoto = editable || (canAddPhoto && p && p.uploadedBy === currentUserEmail);
             return `
             <div class="relative rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
-              <img src="${p.dataUrl}" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="${safeLbl} ${idx + 1}">
+              <img src="${p.thumbDataUrl || p.dataUrl}" loading="lazy" decoding="async" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="${safeLbl} ${idx + 1}">
               ${canDeletePhoto ? `
                 <button type="button" onclick="deleteBoxPhoto('${key}', '${p.id}')" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-rose-600/90 text-white text-[9px] flex items-center justify-center shadow" title="Xóa ảnh">
                   <i class="fa-solid fa-xmark"></i>
@@ -622,7 +622,7 @@ async function loadBoxPhotos(key) {
     grid.innerHTML = '<div class="col-span-full h-16 flex items-center justify-center gap-2 text-xs text-slate-400 bg-slate-100/80 rounded-lg border border-dashed border-slate-300"><i class="fa-solid fa-spinner fa-spin text-blue-500"></i><span>Đang kiểm tra ảnh...</span></div>';
   }
   try {
-    const snap = await fbDb.collection('dot2_checks').doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
+    const snap = await fbDb.collection(CHECKS_COL).doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
     currentModalPhotos = [];
     snap.forEach(doc => currentModalPhotos.push({ id: doc.id, ...doc.data() }));
     if (countEl) countEl.innerText = `${currentModalPhotos.length}/20`;
@@ -668,7 +668,7 @@ function renderBoxPhotosGrid(key) {
     const canDeletePhoto = editable || (canAddPhoto && p && p.uploadedBy === currentUserEmail);
     return `
       <div class="relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-100 aspect-square">
-        <img src="${p.dataUrl}" loading="lazy" decoding="async" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="Ảnh ${i + 1}">
+        <img src="${p.thumbDataUrl || p.dataUrl}" loading="lazy" decoding="async" onclick="openPhotoPreview('${p.id}')" class="w-full h-full object-cover cursor-pointer hover:opacity-90" alt="Ảnh ${i + 1}">
         ${scBadge}
         ${canDeletePhoto ? `
           <button type="button" onclick="deleteBoxPhoto('${key}', '${p.id}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 text-white text-[10px] flex items-center justify-center shadow hover:bg-rose-700" title="Xóa ảnh">
@@ -681,11 +681,33 @@ function renderBoxPhotosGrid(key) {
   }).join('');
 }
 
-function openPhotoPreview(photoId) {
+async function openPhotoPreview(photoId) {
   const p = currentModalPhotos.find(x => x.id === photoId);
   if (!p) return;
-  document.getElementById('photoPreviewImg').src = p.dataUrl;
-  document.getElementById('photoPreviewModal').classList.remove('hidden');
+  const imgEl = document.getElementById('photoPreviewImg');
+  const modal = document.getElementById('photoPreviewModal');
+  const loadEl = document.getElementById('photoPreviewLoading');
+  if (!imgEl || !modal) return;
+  // Hiện ngay thumbnail (hoặc ảnh gốc nếu ảnh cũ), sau đó lazy-load ảnh nét từ photo_full
+  imgEl.src = p.dataUrl || p.thumbDataUrl || '';
+  modal.classList.remove('hidden');
+  modal.dataset.activePhotoId = photoId;
+  if (loadEl) loadEl.classList.add('hidden');
+  if (!p.dataUrl && p.hasFull && fbDb && currentOpenModalKey) {
+    if (loadEl) loadEl.classList.remove('hidden');
+    try {
+      const fDoc = await fbDb.collection(CHECKS_COL).doc(currentOpenModalKey).collection('photo_full').doc(photoId).get();
+      if (modal.dataset.activePhotoId === photoId && !modal.classList.contains('hidden')) {
+        if (fDoc.exists && fDoc.data() && fDoc.data().dataUrl) {
+          imgEl.src = fDoc.data().dataUrl;
+        }
+      }
+    } catch (e) {
+      showToast('Không tải được ảnh gốc', e.message || String(e), false);
+    } finally {
+      if (loadEl && modal.dataset.activePhotoId === photoId) loadEl.classList.add('hidden');
+    }
+  }
 }
 
 function triggerBoxPhotoUpload(key, fromCamera, scope = 'BOX', refIndex = -1, refLabel = '') {
@@ -854,8 +876,11 @@ function captureQuickCamShot() {
   (async () => {
     try {
       if (!fbDb || !currentUserEmail) throw new Error('Mất kết nối Cloud');
-      const photoPayload = {
-        dataUrl,
+      const thumbDataUrl = await makeThumbFromDataUrl(dataUrl, 240, 0.52);
+      const photoMeta = {
+        thumbDataUrl: thumbDataUrl || dataUrl,
+        hasFull: Boolean(thumbDataUrl),
+        ...(thumbDataUrl ? {} : { dataUrl }),
         note: '',
         stampedAt: ts,
         scope: ctxInfo.scope,
@@ -864,12 +889,19 @@ function captureQuickCamShot() {
         uploadedBy: currentUserEmail,
         uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
-      const docRef = await fbDb.collection('dot2_checks').doc(ctxInfo.key).collection('photos').add(photoPayload);
-      await fbDb.collection('dot2_checks').doc(ctxInfo.key).set({
+      const docRef = await fbDb.collection(CHECKS_COL).doc(ctxInfo.key).collection('photos').add(photoMeta);
+      if (thumbDataUrl) {
+        await fbDb.collection(CHECKS_COL).doc(ctxInfo.key).collection('photo_full').doc(docRef.id).set({
+          dataUrl,
+          uploadedBy: currentUserEmail,
+          uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }
+      await fbDb.collection(CHECKS_COL).doc(ctxInfo.key).set({
         photoCount: firebase.firestore.FieldValue.increment(1)
       }, { merge: true });
       if (currentOpenModalKey === ctxInfo.key) {
-        currentModalPhotos = currentModalPhotos.concat([{ ...photoPayload, id: docRef.id, uploadedAt: new Date() }]);
+        currentModalPhotos = currentModalPhotos.concat([{ ...photoMeta, id: docRef.id, uploadedAt: new Date() }]);
         renderBoxPhotosGrid(ctxInfo.key);
         renderModalPartsAndExtras(ctxInfo.key);
       }
@@ -1343,6 +1375,37 @@ async function bakeWatermarkToJpegDataUrl(file, stampCfg, maxDim = 1024, quality
   }
 }
 
+async function makeThumbFromDataUrl(dataUrl, maxDim = 240, quality = 0.52) {
+  if (!dataUrl || !dataUrl.startsWith('data:image/')) return '';
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (!w || !h) { resolve(''); return; }
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+          else { w = Math.round(w * maxDim / h); h = maxDim; }
+        }
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        if (!ctx) { resolve(''); return; }
+        ctx.drawImage(img, 0, 0, w, h);
+        const out = c.toDataURL('image/jpeg', quality);
+        c.width = 0; c.height = 0;
+        resolve(out && out.startsWith('data:image/jpeg') ? out : '');
+      } catch (e) {
+        resolve('');
+      }
+    };
+    img.onerror = () => resolve('');
+    img.src = dataUrl;
+  });
+}
+
 async function confirmAndUploadStampedPhotos(captureMore = false) {
   if (!pendingStampState) return;
   const st = { ...pendingStampState, note: (document.getElementById('stampNoteInput').value || '').trim() };
@@ -1356,17 +1419,22 @@ async function confirmAndUploadStampedPhotos(captureMore = false) {
     }, 120);
   }
 
-  // Upload nền song song + nén tối ưu 960px / 0.72 để nhanh hơn trên 4G
+  // Upload nền song song: nén ảnh gốc 960px (lưu photo_full) + tạo thumbnail 240px (lưu photos) để mở box siêu nhẹ!
   showToast('Đang tải ảnh nền...', `Đang lưu ${files.length} ảnh lên Cloud`, true);
   try {
     if (!fbDb || !currentUserEmail) {
       throw new Error('Mất kết nối Cloud hoặc hết phiên đăng nhập, vui lòng tải lại trang');
     }
-    const photosCol = fbDb.collection('dot2_checks').doc(key).collection('photos');
+    const boxRef = fbDb.collection(CHECKS_COL).doc(key);
+    const photosCol = boxRef.collection('photos');
+    const fullCol = boxRef.collection('photo_full');
     const uploadedItems = await Promise.all(files.map(async (f) => {
       const dataUrl = await bakeWatermarkToJpegDataUrl(f, st, 960, 0.72);
-      const photoPayload = {
-        dataUrl,
+      const thumbDataUrl = await makeThumbFromDataUrl(dataUrl, 240, 0.52);
+      const photoMeta = {
+        thumbDataUrl: thumbDataUrl || dataUrl,
+        hasFull: Boolean(thumbDataUrl),
+        ...(thumbDataUrl ? {} : { dataUrl }),
         note: st.note || '',
         stampedAt: st.ts,
         scope: st.scope || 'BOX',
@@ -1375,8 +1443,15 @@ async function confirmAndUploadStampedPhotos(captureMore = false) {
         uploadedBy: currentUserEmail,
         uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
-      const docRef = await photosCol.add(photoPayload);
-      return { ...photoPayload, id: docRef.id, uploadedAt: new Date() };
+      const docRef = await photosCol.add(photoMeta);
+      if (thumbDataUrl) {
+        await fullCol.doc(docRef.id).set({
+          dataUrl,
+          uploadedBy: currentUserEmail,
+          uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      }
+      return { ...photoMeta, id: docRef.id, uploadedAt: new Date() };
     }));
     const metaPatch = {
       photoCount: firebase.firestore.FieldValue.increment(uploadedItems.length)
@@ -1385,7 +1460,7 @@ async function confirmAndUploadStampedPhotos(captureMore = false) {
       metaPatch.editingBy = currentUserEmail;
       metaPatch.editingAt = firebase.firestore.FieldValue.serverTimestamp();
     }
-    await fbDb.collection('dot2_checks').doc(key).set(metaPatch, { merge: true });
+    await boxRef.set(metaPatch, { merge: true });
     showToast('Đã lưu ảnh lên Cloud', `${files.length} ảnh đã đồng bộ`, true);
     if (currentOpenModalKey === key) {
       currentModalPhotos = currentModalPhotos.concat(uploadedItems);
@@ -1393,7 +1468,7 @@ async function confirmAndUploadStampedPhotos(captureMore = false) {
       renderModalPartsAndExtras(key);
     }
     if (checkState[key] && checkState[key].status !== 'MISSING') {
-      syncBoxToGoogleSheet(key, false, currentOpenModalKey === key ? currentModalPhotos : null);
+      syncBoxToGoogleSheet(key, false, null);
     }
   } catch (e) {
     const errMsg = (e && (e.code || e.message)) ? `${e.code ? '[' + e.code + '] ' : ''}${e.message || e}` : String(e);
@@ -1406,9 +1481,11 @@ async function deleteBoxPhoto(key, photoId) {
   const canDelete = isBoxEditableByMe(key) || (canAddPhotoToBox(key) && targetPhoto && targetPhoto.uploadedBy === currentUserEmail);
   if (!canDelete) return;
   try {
-    await fbDb.collection('dot2_checks').doc(key).collection('photos').doc(photoId).delete();
+    const boxRef = fbDb.collection(CHECKS_COL).doc(key);
+    await boxRef.collection('photos').doc(photoId).delete();
+    try { await boxRef.collection('photo_full').doc(photoId).delete(); } catch (e) {}
     currentModalPhotos = currentModalPhotos.filter(x => x.id !== photoId);
-    await fbDb.collection('dot2_checks').doc(key).set({
+    await boxRef.set({
       photoCount: firebase.firestore.FieldValue.increment(-1)
     }, { merge: true });
     renderBoxPhotosGrid(key);

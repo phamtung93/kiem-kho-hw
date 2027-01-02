@@ -1,4 +1,50 @@
-// Excel Export & Summary Reports
+// Excel Export & Summary Reports (ExcelJS lazy-loaded only on demand)
+let _excelJsLoadPromise = null;
+function ensureExcelJsLoaded() {
+  if (typeof ExcelJS !== 'undefined') return Promise.resolve();
+  if (_excelJsLoadPromise) return _excelJsLoadPromise;
+  showToast('Đang tải công cụ Excel...', 'Chỉ tải 1 lần khi anh bấm Xuất', true);
+  _excelJsLoadPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => {
+      _excelJsLoadPromise = null;
+      reject(new Error('Không tải được thư viện ExcelJS (kiểm tra mạng).'));
+    };
+    document.head.appendChild(s);
+  });
+  return _excelJsLoadPromise;
+}
+
+async function fetchFullBoxPhotosForExport(k) {
+  const boxRef = fbDb.collection(CHECKS_COL).doc(k);
+  const snap = await boxRef.collection('photos').orderBy('uploadedAt', 'asc').get();
+  const fullCol = boxRef.collection('photo_full');
+  const arr = [];
+  for (const doc of snap.docs) {
+    const pd = doc.data() || {};
+    let fullUrl = pd.dataUrl || '';
+    if (!fullUrl && pd.hasFull) {
+      try {
+        const fDoc = await fullCol.doc(doc.id).get();
+        if (fDoc.exists && fDoc.data() && fDoc.data().dataUrl) fullUrl = fDoc.data().dataUrl;
+      } catch (e) {}
+    }
+    if (!fullUrl) fullUrl = pd.thumbDataUrl || '';
+    if (fullUrl) {
+      arr.push({
+        dataUrl: fullUrl,
+        scope: pd.scope || 'BOX',
+        refIndex: Number(pd.refIndex ?? -1),
+        refLabel: pd.refLabel || ''
+      });
+    }
+  }
+  return arr;
+}
+
 function openExportModal() {
   document.getElementById('exportModal').classList.remove('hidden');
 }
@@ -9,10 +55,7 @@ function closeExportModal() {
 
 async function exportPowerOriginalExcel() {
   try {
-    if (typeof ExcelJS === 'undefined') {
-      alert('Thư viện ExcelJS đang tải, vui lòng thử lại sau vài giây!');
-      return;
-    }
+    await ensureExcelJsLoaded();
     showToast('Đang xuất Form PL Gốc (Power)...', 'Loại DWDM & IP, giữ cấu trúc A..P và nhúng ảnh', true);
 
     const now = new Date();
@@ -28,19 +71,7 @@ async function exportPowerOriginalExcel() {
       const keysWithPhotos = powerCases.map(c => getCaseKey(c)).filter(k => checkState[k] && checkState[k].photoCount > 0);
       await Promise.all(keysWithPhotos.map(async (k) => {
         try {
-          const snap = await fbDb.collection('dot2_checks').doc(k).collection('photos').orderBy('uploadedAt', 'asc').get();
-          const arr = [];
-          snap.forEach(doc => {
-            const pd = doc.data();
-            if (pd && pd.dataUrl) {
-              arr.push({
-                dataUrl: pd.dataUrl,
-                scope: pd.scope || 'BOX',
-                refIndex: Number(pd.refIndex ?? -1),
-                refLabel: pd.refLabel || ''
-              });
-            }
-          });
+          const arr = await fetchFullBoxPhotosForExport(k);
           if (arr.length > 0) photosByBox[k] = arr;
         } catch (e) {}
       }));
@@ -209,27 +240,20 @@ async function exportPowerOriginalExcel() {
 
 async function exportToExcel() {
   try {
-    if (typeof ExcelJS === 'undefined') {
-      alert('Thư viện ExcelJS đang tải, vui lòng thử lại sau vài giây!');
-      return;
-    }
+    await ensureExcelJsLoaded();
     showToast('Đang xuất Excel PL + Ảnh...', 'Vui lòng chờ trong giây lát', true);
 
     const now = new Date();
     const dateStr = now.toLocaleDateString('vi-VN').replace(/\//g, '-');
 
-    // 1. Tải toàn bộ ảnh của các box có photoCount > 0 từ Firestore
+    // 1. Tải toàn bộ ảnh gốc của các box có photoCount > 0 từ Firestore (photo_full)
     const photosByBox = {};
     if (fbDb) {
       const keysWithPhotos = RAW_CASES.map(c => getCaseKey(c)).filter(k => checkState[k] && checkState[k].photoCount > 0);
       await Promise.all(keysWithPhotos.map(async (k) => {
         try {
-          const snap = await fbDb.collection('dot2_checks').doc(k).collection('photos').orderBy('uploadedAt', 'asc').get();
-          const arr = [];
-          snap.forEach(doc => {
-            const d = doc.data();
-            if (d && d.dataUrl) arr.push(d.dataUrl);
-          });
+          const fullArr = await fetchFullBoxPhotosForExport(k);
+          const arr = fullArr.map(p => p.dataUrl).filter(Boolean);
           if (arr.length > 0) photosByBox[k] = arr;
         } catch (e) {
           console.warn('Skip photos for', k, e);

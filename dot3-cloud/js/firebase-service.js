@@ -10,6 +10,8 @@ const DEFAULT_FIREBASE_CONFIG = {
 };
 
 const FB_CFG_STORAGE_KEY = 'kiemkho_dot3_fb_config_v1';
+const CHECKS_COL = 'dot3_checks';
+const CONFIG_COL = 'dot3_config';
 const DOT3_DOC_PREFIX = 'D3__';
 const STORAGE_KEY = 'kiemkho_dot3_cloud_v1';
 const SESSION_KEY = 'kiemkho_dot3_cloud_sess_v1';
@@ -169,7 +171,7 @@ function startRealtimeChecksListener() {
   if (unsubscribeChecks) unsubscribeChecks();
   let isInitialSnap = true;
   const pendingSet = new Set();
-  unsubscribeChecks = fbDb.collection('dot2_checks').onSnapshot((snap) => {
+  unsubscribeChecks = fbDb.collection(CHECKS_COL).onSnapshot((snap) => {
     let dataChanged = isInitialSnap;
     let pendingChanged = isInitialSnap;
     const applyDoc = (doc, isRemoved) => {
@@ -311,7 +313,7 @@ async function onFirebaseSignedIn(user) {
       } catch (regErr) {}
       if (!savedToUsers) {
         try {
-          await fbDb.collection('dot2_checks').doc('_pending_' + currentUserEmail).set({
+          await fbDb.collection(CHECKS_COL).doc('_pending_' + currentUserEmail).set({
             _isPendingRequest: true,
             email: currentUserEmail,
             requestedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -350,9 +352,9 @@ async function onFirebaseSignedIn(user) {
     return;
   }
 
-  // 2. Lấy cấu hình tùy chọn từ dot2_config/app (nếu có) và nạp dữ liệu Đợt 3 sau khi xác thực & duyệt quyền
+  // 2. Lấy cấu hình tùy chọn từ dot3_config/app (nếu có) và nạp dữ liệu Đợt 3 sau khi xác thực & duyệt quyền
   try {
-    const cfgDoc = await fbDb.collection('dot2_config').doc('app').get();
+    const cfgDoc = await fbDb.collection(CONFIG_COL).doc('app').get();
     if (cfgDoc.exists) {
       const cfgData = cfgDoc.data() || {};
       window.googleSheetWebhookUrl = '';
@@ -651,7 +653,7 @@ async function saveCategorySettings(btn) {
   await withBtnBusy(btn, 'Đang lưu...', async () => {
     setGlobalBusy(true, 'Đang lưu cấu hình phạm vi...');
     try {
-      await fbDb.collection('dot2_config').doc('app').set({ enableIpDwdm: val }, { merge: true });
+      await fbDb.collection(CONFIG_COL).doc('app').set({ enableIpDwdm: val }, { merge: true });
       enableIpDwdm = val;
       applyCategoryVisibilityUI();
       populateSiteFilter();
@@ -672,7 +674,7 @@ async function saveGoogleSheetWebhook(btn) {
   await withBtnBusy(btn, 'Đang lưu...', async () => {
     setGlobalBusy(true, 'Đang lưu link Google Sheet...');
     try {
-      await fbDb.collection('dot2_config').doc('app').set({ googleSheetWebhookUrl: url }, { merge: true });
+      await fbDb.collection(CONFIG_COL).doc('app').set({ googleSheetWebhookUrl: url }, { merge: true });
       window.googleSheetWebhookUrl = url;
       showToast('Đã lưu link Google Sheet Sync', url ? 'Tự động đồng bộ Lô Power khi check' : 'Đã tắt đồng bộ', true);
     } catch (e) {
@@ -691,7 +693,7 @@ async function syncBoxToGoogleSheet(key, showFeedback = false, preloadedPhotos =
   let st = checkState[key] || { status: 'MISSING', note: '' };
   if (fbDb) {
     try {
-      const doc = await fbDb.collection('dot2_checks').doc(key).get();
+      const doc = await fbDb.collection(CHECKS_COL).doc(key).get();
       if (doc.exists) {
         const d = doc.data() || {};
         st = {
@@ -725,7 +727,7 @@ async function syncBoxToGoogleSheet(key, showFeedback = false, preloadedPhotos =
     preloadedPhotos.forEach(appendPhotoMeta);
   } else if (fbDb) {
     try {
-      const snap = await fbDb.collection('dot2_checks').doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
+      const snap = await fbDb.collection(CHECKS_COL).doc(key).collection('photos').orderBy('uploadedAt', 'asc').get();
       snap.forEach(doc => appendPhotoMeta(doc.data()));
     } catch (e) {}
   }
@@ -890,7 +892,7 @@ async function handleAddUserRole(ev) {
   if (!email) return false;
   try {
     await fbDb.collection('users').doc(email).set({ role, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
-    try { await fbDb.collection('dot2_checks').doc('_pending_' + email).delete(); } catch (e) {}
+    try { await fbDb.collection(CHECKS_COL).doc('_pending_' + email).delete(); } catch (e) {}
     document.getElementById('newUserEmail').value = '';
     showToast('Đã cấp quyền', `${email} → ${role}`, true);
     loadUsersList();
@@ -905,7 +907,7 @@ async function updateUserRole(email, role) {
   try {
     await fbDb.collection('users').doc(email).set({ role, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
     if (role !== 'pending') {
-      try { await fbDb.collection('dot2_checks').doc('_pending_' + email).delete(); } catch (e) {}
+      try { await fbDb.collection(CHECKS_COL).doc('_pending_' + email).delete(); } catch (e) {}
     }
     showToast('Đã cập nhật quyền', `${email} → ${role}`, true);
   } catch (e) {

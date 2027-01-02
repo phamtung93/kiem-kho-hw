@@ -167,16 +167,21 @@ async function confirmResetChecklist() {
     setGlobalBusy(true, 'Đang xóa dữ liệu test trên Cloud...');
     try {
       if (fbDb) {
-        const snap = await fbDb.collection('dot2_checks').get();
+        const snap = await fbDb.collection(CHECKS_COL).get();
         let done = 0;
         for (const doc of snap.docs) {
-          // Chỉ xóa dữ liệu kiểm kê Đợt 3 (prefix D3__), tuyệt đối giữ nguyên Đợt 2!
-          if (!doc.id.startsWith(DOT3_DOC_PREFIX)) continue;
+          if (doc.id.startsWith('_pending_')) continue;
           const pSnap = await doc.ref.collection('photos').get();
           if (!pSnap.empty) {
             const pBatch = fbDb.batch();
             pSnap.docs.forEach(pd => pBatch.delete(pd.ref));
             await pBatch.commit();
+          }
+          const fSnap = await doc.ref.collection('photo_full').get();
+          if (!fSnap.empty) {
+            const fBatch = fbDb.batch();
+            fSnap.docs.forEach(fd => fBatch.delete(fd.ref));
+            await fBatch.commit();
           }
           await doc.ref.delete();
           done++;
@@ -263,7 +268,7 @@ function canModifyBox(cur, targetStatus) {
 
 async function acquireEditLock(key) {
   if (!fbDb || !currentUserEmail || currentUserRole === 'viewer') return { ok: false, editor: '' };
-  const docRef = fbDb.collection('dot2_checks').doc(key);
+  const docRef = fbDb.collection(CHECKS_COL).doc(key);
   try {
     let holder = '';
     await fbDb.runTransaction(async (tx) => {
@@ -290,7 +295,7 @@ async function acquireEditLock(key) {
 
 async function releaseEditLock(key, force = false) {
   if (!fbDb || !key || !currentUserEmail) return;
-  const docRef = fbDb.collection('dot2_checks').doc(key);
+  const docRef = fbDb.collection(CHECKS_COL).doc(key);
   try {
     await fbDb.runTransaction(async (tx) => {
       const snap = await tx.get(docRef);
@@ -323,7 +328,7 @@ window.addEventListener('pagehide', () => {
 async function runMutexStatusTransaction(key, targetStatus, customNote = undefined) {
   const cur = checkState[key] || { status: 'MISSING', note: '' };
   if (!canModifyBox(cur, targetStatus)) return;
-  const docRef = fbDb.collection('dot2_checks').doc(key);
+  const docRef = fbDb.collection(CHECKS_COL).doc(key);
   setGlobalBusy(true, targetStatus === 'MISSING' ? 'Đang mở khóa Box...' : 'Đang đồng bộ Cloud...');
   try {
     await fbDb.runTransaction(async (tx) => {
@@ -1435,7 +1440,7 @@ async function removeExtraItem(key, idx) {
   // Re-index EXTRA photos so they don't shift onto the wrong item
   if (fbDb && currentModalPhotos.some(p => p.scope === 'EXTRA' && Number(p.refIndex) >= idx)) {
     try {
-      const photosCol = fbDb.collection('dot2_checks').doc(key).collection('photos');
+      const photosCol = fbDb.collection(CHECKS_COL).doc(key).collection('photos');
       const batch = fbDb.batch();
       currentModalPhotos.forEach(p => {
         if (p.scope === 'EXTRA') {
@@ -1738,7 +1743,7 @@ async function submitSmartBoxCheck(key, btnEl) {
       : curNote;
 
     if (fbDb) {
-      await fbDb.collection('dot2_checks').doc(key).set({
+      await fbDb.collection(CHECKS_COL).doc(key).set({
         partChecks: st.partChecks || {},
         extraItems: Array.isArray(st.extraItems) ? st.extraItems : [],
         status: outcome.status,
@@ -1953,7 +1958,7 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2027.01.03-04';
+const APP_VERSION = '2027.01.03-05';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;
