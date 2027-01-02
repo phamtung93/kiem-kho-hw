@@ -1,5 +1,5 @@
 {
-  "version": "2027.01.03-01",
+  "version": "2027.01.03-02",
   "updatedAt": "2027-01-03T00:05:00+07:00",
-  "notes": "Vào trong chi tiết mới đánh check (gộp bảng 5 cột + check từng món làm 1); chỉ ghi Cloud khi bấm Xác nhận; mở quyền edit/reset có xác nhận; nút Lưu & Chụp thêm (upload nền nhanh); khung placeholder ảnh cố định chống giật scroll"
+  "notes": "Khung chụp ảnh live trực tiếp ngay trên tool (1 chạm Chụp & Lưu, tự đóng dấu & upload nền, chụp liên tiếp nhiều tấm không thoát ra app Camera)"
 }

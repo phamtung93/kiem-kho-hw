@@ -704,11 +704,199 @@ function triggerBoxPhotoUpload(key, fromCamera, scope = 'BOX', refIndex = -1, re
       return;
     }
   }
+  if (fromCamera && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    openQuickCam(key, { scope, refIndex, refLabel });
+    return;
+  }
   const inp = document.getElementById(fromCamera ? 'boxPhotoInput' : 'boxGalleryInput');
   if (!inp) return;
   inp.value = '';
   inp.onchange = () => handleBoxPhotoFiles(key, inp.files, { scope, refIndex, refLabel });
   inp.click();
+}
+
+// ==========================================
+// QUICK IN-APP CAMERA (1 chạm Chụp & Lưu nền)
+// ==========================================
+let _quickCamStream = null;
+let _quickCamCtx = null; // { key, scope, refIndex, refLabel, count, torchOn }
+
+async function openQuickCam(key, scopeInfo = { scope: 'BOX', refIndex: -1, refLabel: '' }) {
+  const modal = document.getElementById('quickCamModal');
+  const video = document.getElementById('quickCamVideo');
+  const titleEl = document.getElementById('quickCamTitle');
+  const statusEl = document.getElementById('quickCamStatus');
+  const cntBadge = document.getElementById('quickCamCountBadge');
+  const torchBtn = document.getElementById('quickCamTorchBtn');
+  if (!modal || !video) return;
+
+  const c = RAW_CASES.find(x => getCaseKey(x) === key);
+  const label = c ? (c.label_code || c.station || '') : '';
+  _quickCamCtx = {
+    key,
+    scope: scopeInfo.scope || 'BOX',
+    refIndex: Number(scopeInfo.refIndex ?? -1),
+    refLabel: scopeInfo.refLabel || '',
+    boxName: c ? (c.box_name || '') : '',
+    label,
+    count: 0,
+    torchOn: false
+  };
+  if (titleEl) titleEl.textContent = c ? `BOX ${c.box_name} · ${label}` : 'Chụp ảnh trực tiếp';
+  if (cntBadge) cntBadge.textContent = 'Đã chụp: 0';
+  if (statusEl) statusEl.textContent = 'Đang mở camera...';
+  if (torchBtn) torchBtn.classList.remove('bg-amber-400', 'text-slate-900');
+
+  modal.classList.remove('hidden');
+
+  try {
+    if (_quickCamStream) {
+      _quickCamStream.getTracks().forEach(t => t.stop());
+      _quickCamStream = null;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 960 }
+      },
+      audio: false
+    });
+    _quickCamStream = stream;
+    video.srcObject = stream;
+    video.setAttribute('playsinline', 'true');
+    video.setAttribute('webkit-playsinline', 'true');
+    await video.play().catch(() => {});
+    if (statusEl) statusEl.textContent = 'Sẵn sàng — nhấn nút tròn để Chụp & Lưu ngay';
+  } catch (e) {
+    closeQuickCam();
+    showToast('Dùng camera mặc định', 'Không mở được khung camera trên web', false);
+    const inp = document.getElementById('boxPhotoInput');
+    if (inp) {
+      inp.value = '';
+      inp.onchange = () => handleBoxPhotoFiles(key, inp.files, scopeInfo);
+      inp.click();
+    }
+  }
+}
+
+function toggleQuickCamTorch() {
+  if (!_quickCamStream || !_quickCamCtx) return;
+  const track = _quickCamStream.getVideoTracks()[0];
+  if (!track || !track.applyConstraints) return;
+  const next = !_quickCamCtx.torchOn;
+  track.applyConstraints({ advanced: [{ torch: next }] }).then(() => {
+    _quickCamCtx.torchOn = next;
+    const btn = document.getElementById('quickCamTorchBtn');
+    if (btn) {
+      btn.classList.toggle('bg-amber-400', next);
+      btn.classList.toggle('text-slate-900', next);
+      btn.classList.toggle('text-amber-300', !next);
+    }
+  }).catch(() => {
+    showToast('Flash', 'Camera không hỗ trợ bật đèn Flash', false);
+  });
+}
+
+function captureQuickCamShot() {
+  const video = document.getElementById('quickCamVideo');
+  const flash = document.getElementById('quickCamFlash');
+  const statusEl = document.getElementById('quickCamStatus');
+  const cntBadge = document.getElementById('quickCamCountBadge');
+  if (!video || !video.videoWidth || !_quickCamCtx) return;
+  if (currentModalPhotos.length + 1 > 20) {
+    showToast('Đã đạt giới hạn', 'Tối đa 20 ảnh cho mỗi Box', false);
+    return;
+  }
+
+  // Flash visual feedback + haptic/beep
+  if (flash) {
+    flash.style.opacity = '0.85';
+    setTimeout(() => { flash.style.opacity = '0'; }, 120);
+  }
+  try { if (typeof playBeep === 'function') playBeep(true); } catch (e) {}
+
+  // Render frame straight to canvas & stamp watermark
+  const ctxInfo = { ..._quickCamCtx };
+  const maxW = 960;
+  const scale = Math.min(1, maxW / video.videoWidth);
+  const w = Math.round(video.videoWidth * scale);
+  const h = Math.round(video.videoHeight * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, w, h);
+
+  // Clean compact watermark bottom-left
+  const ts = formatStampNow();
+  const lines = [
+    `BOX: ${ctxInfo.boxName} | ${ctxInfo.label}`,
+    `${ts} · ${currentUserEmail}`
+  ];
+  const fontSize = Math.max(12, Math.round(w * 0.022));
+  ctx.font = `bold ${fontSize}px monospace`;
+  const pad = Math.round(fontSize * 0.55);
+  const boxW = Math.max(...lines.map(l => ctx.measureText(l).width)) + pad * 2;
+  const lineH = Math.round(fontSize * 1.32);
+  const boxH = lines.length * lineH + pad * 1.4;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+  ctx.fillRect(10, h - boxH - 10, boxW, boxH);
+  ctx.fillStyle = '#fde047';
+  ctx.fillText(lines[0], 10 + pad, h - boxH - 10 + pad + fontSize * 0.75);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = `${Math.round(fontSize * 0.92)}px monospace`;
+  ctx.fillText(lines[1], 10 + pad, h - boxH - 10 + pad + lineH + fontSize * 0.72);
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+  _quickCamCtx.count += 1;
+  const shotNo = _quickCamCtx.count;
+  if (cntBadge) cntBadge.textContent = `Đã chụp: ${shotNo}`;
+  if (statusEl) statusEl.textContent = `Đang lưu ảnh #${shotNo} lên Cloud...`;
+
+  // Push straight to Firestore in background without blocking next shot!
+  (async () => {
+    try {
+      if (!fbDb || !currentUserEmail) throw new Error('Mất kết nối Cloud');
+      const photoPayload = {
+        dataUrl,
+        note: '',
+        stampedAt: ts,
+        scope: ctxInfo.scope,
+        refIndex: ctxInfo.refIndex,
+        refLabel: ctxInfo.refLabel,
+        uploadedBy: currentUserEmail,
+        uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      const docRef = await fbDb.collection('dot2_checks').doc(ctxInfo.key).collection('photos').add(photoPayload);
+      await fbDb.collection('dot2_checks').doc(ctxInfo.key).set({
+        photoCount: firebase.firestore.FieldValue.increment(1)
+      }, { merge: true });
+      if (currentOpenModalKey === ctxInfo.key) {
+        currentModalPhotos = currentModalPhotos.concat([{ ...photoPayload, id: docRef.id, uploadedAt: new Date() }]);
+        renderBoxPhotosGrid(ctxInfo.key);
+        renderModalPartsAndExtras(ctxInfo.key);
+      }
+      if (_quickCamCtx && statusEl) {
+        statusEl.textContent = `✅ Đã lưu ảnh #${shotNo} — chụp tiếp hoặc bấm Xong`;
+      }
+    } catch (e) {
+      if (statusEl) statusEl.textContent = `⚠️ Lỗi lưu ảnh #${shotNo}: ${e.message || e}`;
+      showToast('Lỗi lưu ảnh', e.message || String(e), false);
+    }
+  })();
+}
+
+function closeQuickCam() {
+  const modal = document.getElementById('quickCamModal');
+  const video = document.getElementById('quickCamVideo');
+  if (_quickCamStream) {
+    _quickCamStream.getTracks().forEach(t => t.stop());
+    _quickCamStream = null;
+  }
+  if (video) video.srcObject = null;
+  if (modal) modal.classList.add('hidden');
+  _quickCamCtx = null;
 }
 
 let pendingStampState = null;

@@ -1941,7 +1941,7 @@ async function closeModal() {
 
 
 // === VERSION MANAGEMENT & AUTO UPDATE CHECK ===
-const APP_VERSION = '2027.01.03-01';
+const APP_VERSION = '2027.01.03-02';
 let _latestRemoteVersion = '';
 let _dismissedVersion = '';
 let _lastVersionCheckAt = 0;

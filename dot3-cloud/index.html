@@ -188,7 +188,7 @@
         <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
           <i class="fa-solid fa-boxes-stacked text-blue-400 text-sm shrink-0"></i>
           <h1 class="text-xs sm:text-base font-bold tracking-tight truncate">ĐỒNG KIỂM ĐỢT 3 <span class="hidden sm:inline">· CLOUD</span></h1>
-          <button type="button" onclick="checkAppVersion(true)" id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0" title="Bấm để kiểm tra bản mới">v2027.01.03-01</button>
+          <button type="button" onclick="checkAppVersion(true)" id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0" title="Bấm để kiểm tra bản mới">v2027.01.03-02</button>
           <span id="cloudStatusBadge" class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">
             <i class="fa-solid fa-cloud"></i> Offline
           </span>
@@ -232,7 +232,7 @@
                 <div id="mobileMenuUserInfo" class="font-bold text-slate-800 truncate">Chưa đăng nhập</div>
                 <div class="flex items-center justify-between text-[10px]">
                   <span id="mobileMenuCloudInfo" class="text-emerald-700 font-semibold">● Cloud Live</span>
-                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2027.01.03-01</span>
+                  <span id="mobileMenuVersionInfo" class="font-mono text-slate-500">v2027.01.03-02</span>
                 </div>
               </div>
               <button id="btnUserMgmtMobile" type="button" onclick="closeMobileHeaderMenu(); openUserMgmtModal();" class="hidden w-full text-left px-3 py-2.5 hover:bg-indigo-50 text-indigo-700 font-semibold flex items-center justify-between">
@@ -1003,15 +1003,58 @@
     </div>
   </div>
 
+  <!-- QUICK IN-APP CAMERA MODAL (Chụp thẳng trên tool, 1 chạm Chụp & Lưu nền) -->
+  <div id="quickCamModal" class="fixed inset-0 bg-slate-950/95 z-[95] hidden flex flex-col justify-between p-2.5 sm:p-4 no-print">
+    <!-- Header -->
+    <div class="flex items-center justify-between gap-2 text-white pb-2 shrink-0">
+      <div class="min-w-0">
+        <div id="quickCamTitle" class="font-mono font-bold text-sm truncate">Chụp ảnh trực tiếp</div>
+        <div class="text-[11px] text-amber-300 truncate">1 chạm = lưu ngay · Gợi ý: 1 ảnh gần + 1 ảnh bao trọn</div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="quickCamCountBadge" class="px-2 py-1 rounded-full bg-emerald-600/90 text-white font-mono text-[11px] font-bold">Đã chụp: 0</span>
+        <button type="button" onclick="closeQuickCam()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Live Video Frame -->
+    <div class="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden rounded-2xl bg-black border border-slate-700">
+      <video id="quickCamVideo" playsinline webkit-playsinline autoplay muted class="w-full h-full object-cover"></video>
+      <div id="quickCamFlash" class="pointer-events-none absolute inset-0 bg-white opacity-0 transition-opacity duration-150"></div>
+      <div id="quickCamStatus" class="absolute bottom-2.5 inset-x-3 text-center text-[11px] text-white bg-black/60 backdrop-blur-sm rounded-full px-3 py-1 pointer-events-none">
+        Đang mở camera...
+      </div>
+    </div>
+
+    <!-- Shutter Footer -->
+    <div class="pt-3 pb-1 flex items-center justify-between gap-3 shrink-0 max-w-md w-full mx-auto">
+      <button type="button" id="quickCamTorchBtn" onclick="toggleQuickCamTorch()" class="w-12 h-12 rounded-full bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-600 flex items-center justify-center text-lg" title="Bật/tắt Flash">
+        <i class="fa-solid fa-bolt"></i>
+      </button>
+
+      <button type="button" id="quickCamShutterBtn" onclick="captureQuickCamShot()" class="w-[72px] h-[72px] rounded-full bg-white hover:bg-slate-100 active:scale-90 border-[5px] border-blue-500 shadow-2xl flex items-center justify-center transition" title="Chụp & Lưu ngay">
+        <span class="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-white text-lg">
+          <i class="fa-solid fa-camera"></i>
+        </span>
+      </button>
+
+      <button type="button" onclick="closeQuickCam()" class="px-4 h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow flex items-center gap-1.5">
+        <i class="fa-solid fa-check"></i><span>Xong</span>
+      </button>
+    </div>
+  </div>
+
   <!-- Hidden file inputs for OCR & Box Photos -->
   <input id="ocrFileInput" type="file" accept="image/*" capture="environment" class="hidden">
   <input id="boxPhotoInput" type="file" accept="image/*" capture="environment" multiple class="hidden">
   <input id="boxGalleryInput" type="file" accept="image/*" multiple class="hidden">
 
-  <script src="./data/dot3-cloud-data.js?v=2027.01.03-01"></script>
-  <script src="./js/firebase-service.js?v=2027.01.03-01"></script>
-  <script src="./js/media-scanner.js?v=2027.01.03-01"></script>
-  <script src="./js/excel-export.js?v=2027.01.03-01"></script>
-  <script src="./js/app.js?v=2027.01.03-01"></script>
+  <script src="./data/dot3-cloud-data.js?v=2027.01.03-02"></script>
+  <script src="./js/firebase-service.js?v=2027.01.03-02"></script>
+  <script src="./js/media-scanner.js?v=2027.01.03-02"></script>
+  <script src="./js/excel-export.js?v=2027.01.03-02"></script>
+  <script src="./js/app.js?v=2027.01.03-02"></script>
 </body>
 </html>

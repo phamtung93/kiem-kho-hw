@@ -52,3 +52,4 @@
 - `v2027.01.02-01`: Khởi tạo `dot3-cloud/` clone từ Đợt 2 (Google Auth + Firestore `D3__`, 641 Box).
 - `v2027.01.02-02`: Rút gọn PL/Annex thừa, tìm kiếm đa từ khóa không dấu, bảng 5 cột, check version 30s.
 - `v2027.01.03-01`: Đưa thao tác check vào trong modal (gộp bảng vật tư + check từng món làm 1), draft + chỉ lưu khi bấm `Xác nhận`, mở quyền edit/reset có xác nhận, nút `Lưu & Chụp thêm` upload nền nhanh, skeleton placeholder ảnh cố định chống giật/lỗi scroll, thêm `FEATURES.md`.
+- `v2027.01.03-02`: Tích hợp **khung camera chụp thẳng ngay trên tool (`#quickCamModal`)** — bấm 1 chạm `Chụp & Lưu`, tự đóng dấu watermark & upload nền song song, chụp liên tiếp nhiều tấm không thoát ra app Camera (fallback tự động sang `input file` nếu máy chặn `getUserMedia`).
