@@ -704,10 +704,6 @@ function triggerBoxPhotoUpload(key, fromCamera, scope = 'BOX', refIndex = -1, re
       return;
     }
   }
-  if (fromCamera && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    openQuickCam(key, { scope, refIndex, refLabel });
-    return;
-  }
   const inp = document.getElementById(fromCamera ? 'boxPhotoInput' : 'boxGalleryInput');
   if (!inp) return;
   inp.value = '';
@@ -923,12 +919,12 @@ function handleBoxPhotoFiles(key, fileList, scopeInfo = { scope: 'BOX', refIndex
   const files = Array.from(fileList).slice(0, remaining);
   const c = RAW_CASES.find(x => getCaseKey(x) === key) || {};
   const boxLabel = c.box_name || key;
-  const siteLabel = (c.station || '').trim();
-  const annexTag = c.ax || (c.category === 'POWER' ? 'TRONG ANNEX' : '');
+  const siteLabel = (c.label_code || c.station || '').trim();
+  const annexTag = '';
   const scopeTag = scope === 'ISSUE'
     ? `[THIẾU/SAI${refLabel ? ': ' + refLabel : ''}]`
-    : (scope === 'EXTRA' ? `[DƯ/NGOÀI PL${refLabel ? ': ' + refLabel : ''}]` : '');
-  const tagText = [annexTag ? `[${annexTag}]` : '', scopeTag].filter(Boolean).join(' ');
+    : (scope === 'EXTRA' ? `[DƯ${refLabel ? ': ' + refLabel : ''}]` : '');
+  const tagText = scopeTag;
   const who = (currentUserEmail || 'user').split('@')[0];
   const ts = formatStampNow();
 
@@ -944,10 +940,15 @@ function handleBoxPhotoFiles(key, fileList, scopeInfo = { scope: 'BOX', refIndex
     tagText,
     who,
     ts,
-    scale: 1.0,
+    note: '',
+    scale: 0.5,
     xRatio: null,
     yRatio: null
   };
+
+  // Tự động đóng dấu góc dưới trái cỡ 0.5x và đẩy thẳng lên Cloud (không mở bảng xác nhận)
+  confirmAndUploadStampedPhotos(false);
+  return;
 
   const previewImg = document.getElementById('stampPreviewImg');
   if (previewImg.dataset.objUrl) {

@@ -1,5 +1,5 @@
 {
-  "version": "2027.01.03-02",
-  "updatedAt": "2027-01-03T00:05:00+07:00",
-  "notes": "Khung chụp ảnh live trực tiếp ngay trên tool (1 chạm Chụp & Lưu, tự đóng dấu & upload nền, chụp liên tiếp nhiều tấm không thoát ra app Camera)"
+  "version": "2027.01.03-03",
+  "updatedAt": "2027-01-03T00:30:00+07:00",
+  "notes": "Mở thẳng app Camera gốc iOS/Android -> Sử dụng ảnh -> tự đóng dấu watermark góc dưới trái 0.5x & đẩy Cloud ngay (không qua bảng xác nhận); không ưng thì bấm Xóa bên ngoài"
 }
